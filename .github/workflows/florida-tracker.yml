@@ -1,0 +1,65 @@
+name: Florida tracker nightly
+
+on:
+  schedule:
+    - cron: "15 9 * * *" # 09:15 UTC, after FMP posts the prior session's bars
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: florida-tracker
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tracker/requirements.txt
+
+      - run: pip install -r tracker/requirements.txt
+
+      - name: Restore warehouse from tracker-data branch
+        run: |
+          if git fetch --depth 1 origin tracker-data; then
+            git show origin/tracker-data:warehouse.duckdb > tracker/warehouse.duckdb
+            ls -lh tracker/warehouse.duckdb
+            # keep yesterday's JSON in place in case tonight's run fails before export
+            mkdir -p "$RUNNER_TEMP/out"
+            git archive origin/tracker-data florida-tracker | tar -x -C "$RUNNER_TEMP/out" || true
+          else
+            echo "No tracker-data branch yet; starting a fresh warehouse."
+          fi
+
+      - name: Run nightly ingestion
+        id: ingest
+        continue-on-error: true
+        env:
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+          TRACKER_EXPORT: ${{ runner.temp }}/out/florida-tracker
+        run: python tracker/ingest.py nightly
+
+      - name: Publish warehouse and JSON to tracker-data branch
+        run: |
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          cp tracker/warehouse.duckdb "$out/"
+          cd "$out"
+          git init -q -b tracker-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Florida tracker data $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tracker-data
+
+      - name: Fail if ingestion or health check failed
+        if: steps.ingest.outcome == 'failure'
+        run: exit 1

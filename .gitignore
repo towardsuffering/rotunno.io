@@ -27,3 +27,9 @@ pnpm-debug.log*
 
 # notebook python environment
 notebooks/.venv/
+
+# florida tracker: local venv, warehouse and exported data (CI keeps these on the tracker-data branch)
+tracker/.venv/
+tracker/__pycache__/
+tracker/warehouse.duckdb*
+public/data/florida-tracker/
