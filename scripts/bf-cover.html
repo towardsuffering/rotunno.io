@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Cover for the Black Friday home improvement post (1600x960). Render in Chrome at 2x, downsample to 1600x960.
+     Pure type and data, no photo: daily sales by month at U.S. building material and supply stores, as a multiple of an
+     average day (median 2010 to 2025, Census Monthly Retail Trade via FRED series MRTSSM4441USN). -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=block" rel="stylesheet">
+<style>
+html,body{margin:0}
+body{width:1600px;height:960px;overflow:hidden;font-family:Inter,sans-serif;position:relative;background:#0b1220}
+.bar{position:absolute;left:0;top:0;bottom:0;width:22px;background:#e06410}
+.copy{position:absolute;left:96px;top:50%;transform:translateY(-52%);width:760px;color:#fff}
+.kicker{font-size:28px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f59e5b;margin-bottom:26px}
+.big{font-size:70px;font-weight:900;line-height:.96;letter-spacing:-.04em;margin:0}
+.big span{color:#f59e5b}
+.sub{margin-top:32px;font-size:31px;font-weight:500;line-height:1.3;color:rgba(255,255,255,.88);width:660px}
+.site{position:absolute;left:96px;bottom:40px;color:#f59e5b;font-weight:800;font-size:28px;letter-spacing:.02em}
+.chart{position:absolute;right:80px;top:150px;bottom:130px;width:620px}
+.chart h2{margin:0 0 6px;font-size:21px;font-weight:800;letter-spacing:.16em;color:#cbd5e1}
+.chart .note{font-size:19px;color:#94a3b8;font-weight:600;margin-bottom:18px;line-height:1.35}
+.plot{position:relative;height:440px;display:flex;align-items:flex-end;gap:10px;border-bottom:2px solid rgba(148,163,184,.4);margin-top:40px}
+.even{position:absolute;left:0;right:0;border-top:2px dashed rgba(203,213,225,.55)}
+.col{flex:1;position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.b{width:100%;border-radius:6px 6px 0 0;background:#475569;position:relative;z-index:1}
+.col.may .b{background:#94a3b8}
+.col.nov .b{background:#e06410}
+.v{position:absolute;font-family:"JetBrains Mono",monospace;font-size:24px;font-weight:800;color:#f1f5f9;white-space:nowrap;z-index:2}
+.col.nov .v{color:#f59e5b}
+.m{position:absolute;bottom:-40px;font-size:20px;font-weight:700;color:#94a3b8}
+.col.nov .m{color:#f59e5b}
+.col.may .m{color:#e2e8f0}
+</style></head><body>
+<div class="bar"></div>
+<div class="copy">
+  <div class="kicker">Black Friday · by the numbers</div>
+  <h1 class="big">Black Friday brings home improvement <span>about 0.3% of its year.</span></h1>
+  <div class="sub">At building supply stores, a November day sells the same as an average day. Sales peak in May.</div>
+</div>
+<div class="chart">
+  <h2>BUILDING SUPPLY STORES · DAILY SALES</h2>
+  <div class="note">By month, vs. an average day (dashed line).<br>U.S. Census, median 2010 to 2025</div>
+  <div class="plot" id="plot"></div>
+</div>
+<div class="site">rotunno.ai</div>
+<script>
+const v=[0.77,0.84,0.96,1.08,1.15,1.14,1.06,1.04,1.02,1.03,1.00,0.90], m="JFMAMJJASOND", H=440, MAX=1.25;
+const plot=document.getElementById("plot");
+plot.innerHTML=`<div class="even" style="bottom:${H*1/MAX}px"></div>`+v.map((x,i)=>{
+  const cls=i===10?"nov":i===4?"may":"", h=H*x/MAX;
+  const label=(i===10||i===4)?`<div class="v" style="bottom:${h+10}px">${x.toFixed(2)}${i===10?" Nov":" May"}</div>`:"";
+  return `<div class="col ${cls}">${label}<div class="b" style="height:${h}px"></div><div class="m">${m[i]}</div></div>`;
+}).join("");
+</script>
+</body></html>
