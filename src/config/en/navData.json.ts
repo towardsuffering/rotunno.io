@@ -119,6 +119,10 @@ const navConfig: navItem[] = [
     text: "Blog",
     link: "/blog",
   },
+  {
+    text: "Jobs",
+    link: "/jobs/",
+  },
 ];
 
 export default navConfig;

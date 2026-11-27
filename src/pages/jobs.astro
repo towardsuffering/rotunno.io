@@ -1,0 +1,432 @@
+---
+export const prerender = true;
+import { TRACKER_DATA_URL } from "@/js/floridaTracker";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const config = {
+  dataUrl: import.meta.env.DEV ? "/data/florida-tracker/jobs.json" : `${TRACKER_DATA_URL}/jobs.json`,
+  blog: "/blog/finance-toolkit-ratios/",
+};
+---
+
+<BaseLayout
+  title="Data Jobs at Financially Healthy Companies"
+  description="Data, analytics and AI openings, only at US public companies whose financial ratios put them in the top tier of their sector. Refreshed nightly."
+>
+  <div class="site-container pt-32 pb-24 md:pt-40">
+    <div class="jb mx-auto max-w-6xl">
+      <p class="text-primary text-sm font-semibold tracking-wide uppercase">Refreshed nightly</p>
+      <h1 class="h1 mt-2">Data jobs at financially healthy companies</h1>
+      <p class="description mt-4 max-w-3xl">
+        A job search that starts from the balance sheet. Every US public company gets a health score from its profitability,
+        cash generation, balance sheet, growth and Piotroski score, each ranked against its own sector. Only the companies
+        that clear the bar make this list, along with their open data, analytics and AI roles in the US, plus remote roles abroad that pay in US dollars.
+      </p>
+
+      <dl id="jb-tiles" class="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4"></dl>
+
+
+      <p id="jb-status" class="text-muted-foreground mt-6 text-sm" aria-live="polite">Loading…</p>
+
+      <div id="jb-body" class="hidden">
+        <!-- charts -->
+        <div class="mt-4 grid gap-4 lg:grid-cols-5">
+          <section class="bg-card rounded-lg border p-4 md:p-5 lg:col-span-3">
+            <h2 class="font-medium">Healthy companies: score against revenue growth</h2>
+            <p class="text-muted-foreground mt-1 text-sm">Bubble size is market value. Select a bubble to see that company's openings and scores.</p>
+            <div id="jb-scatter" class="mt-2 h-96"></div>
+          </section>
+          <section class="bg-card rounded-lg border p-4 md:p-5 lg:col-span-2">
+            <h2 class="font-medium">Where the cutoff falls</h2>
+            <p class="text-muted-foreground mt-1 text-sm">Health scores of every scored US company. Companies at or above the line, with no warning signs, make the list.</p>
+            <div id="jb-hist" class="mt-2 h-96"></div>
+          </section>
+        </div>
+
+        <section id="jb-detail" class="bg-card mt-4 hidden rounded-lg border p-4 md:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="jb-d-name" class="h3"></h2>
+              <p id="jb-d-meta" class="text-muted-foreground mt-1 text-sm"></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a id="jb-d-careers" class="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium" target="_blank" rel="noopener nofollow">Open careers page</a>
+            </div>
+          </div>
+          <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <div id="jb-pillars" class="h-64"></div>
+            <dl id="jb-d-stats" class="grid grid-cols-2 content-start gap-4 text-sm"></dl>
+          </div>
+        </section>
+
+        <!-- openings -->
+        <section class="mt-10">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 class="h3">Openings</h2>
+              <p class="text-muted-foreground mt-1 text-sm" id="jb-jobs-note"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="jb-clear" type="button" class="text-primary hidden text-sm hover:underline"></button>
+              <div class="bg-card flex rounded-lg border p-1" role="group" aria-label="Hiring process">
+                <button id="jb-easy" type="button">Easier hiring process</button>
+                <button id="jb-all" type="button">All roles</button>
+              </div>
+            </div>
+          </div>
+          <p class="text-muted-foreground mt-2 max-w-3xl text-xs">
+            Easier hiring process: the posting names no coding test, take-home or technical assessment, and the title isn't an
+            engineering role, where coding screens are standard. A read of the posting, not a promise.
+          </p>
+          <div class="mt-4 overflow-x-auto rounded-lg border">
+            <table class="w-full text-sm">
+              <thead class="bg-muted text-muted-foreground">
+                <tr>
+                  <th class="px-4 py-3 text-left font-medium">Role</th>
+                  <th class="px-4 py-3 text-left font-medium">Company</th>
+                  <th class="px-4 py-3 text-right font-medium">Health</th>
+                  <th class="hidden px-4 py-3 text-left font-medium md:table-cell">Type</th>
+                  <th class="px-4 py-3 text-left font-medium">Location</th>
+                  <th class="hidden px-4 py-3 text-left font-medium sm:table-cell">Posted</th>
+                  <th class="px-4 py-3 text-left font-medium">Company profile</th>
+                </tr>
+              </thead>
+              <tbody id="jb-jobs"></tbody>
+            </table>
+            <p id="jb-jobs-empty" class="text-muted-foreground hidden p-6 text-center text-sm">No listed openings match. The companies below still link to their own job search.</p>
+          </div>
+          <div class="mt-3 text-center"><button id="jb-more" type="button" class="bg-base-200 dark:bg-base-800 hidden rounded-md px-4 py-2 text-sm font-medium"></button></div>
+        </section>
+
+        <!-- companies -->
+        <section class="mt-10">
+          <h2 class="h3">The healthy list</h2>
+          <p class="text-muted-foreground mt-1 max-w-3xl text-sm">
+            Companies whose openings come from Workday, iCIMS or their own sites link straight to their job search, filtered to data
+            roles where the site supports it. Openings for Greenhouse, Lever, Ashby and SmartRecruiters companies are listed above.
+          </p>
+          <div class="mt-4 overflow-x-auto rounded-lg border">
+            <table class="w-full text-sm tabular-nums">
+              <thead class="bg-muted text-muted-foreground">
+                <tr>
+                  <th class="px-4 py-3 text-right font-medium">#</th>
+                  <th class="px-4 py-3 text-left font-medium">Company</th>
+                  <th class="hidden px-4 py-3 text-left font-medium md:table-cell">Headquarters</th>
+                  <th class="hidden px-4 py-3 text-left font-medium lg:table-cell">Sector</th>
+                  <th class="px-4 py-3 text-right font-medium">Health</th>
+                  <th class="hidden px-4 py-3 text-right font-medium sm:table-cell">Market value</th>
+                  <th class="px-4 py-3 text-left font-medium">Jobs</th>
+                </tr>
+              </thead>
+              <tbody id="jb-cos"></tbody>
+            </table>
+          </div>
+          <div class="mt-3 text-center"><button id="jb-cos-more" type="button" class="bg-base-200 dark:bg-base-800 hidden rounded-md px-4 py-2 text-sm font-medium"></button></div>
+        </section>
+
+        <section class="text-muted-foreground mt-12 max-w-3xl space-y-3 text-sm">
+          <h2 class="h3 text-foreground">How the health score works</h2>
+          <p>
+            Each company is scored on five pillars, each a percentile against its own sector so a bank is compared with banks and a
+            software company with software companies:
+          </p>
+          <ul class="list-disc space-y-1 pl-5">
+            <li><strong class="text-foreground">Profitability:</strong> return on invested capital and operating margin.</li>
+            <li><strong class="text-foreground">Cash generation:</strong> operating cash flow against net income, and free cash flow yield.</li>
+            <li><strong class="text-foreground">Balance sheet:</strong> interest coverage, net debt to EBITDA, current ratio and the Altman Z-score.</li>
+            <li><strong class="text-foreground">Growth:</strong> revenue and EPS growth in the latest fiscal year.</li>
+            <li><strong class="text-foreground">Piotroski F-score:</strong> nine pass-or-fail tests, scaled to 100.</li>
+          </ul>
+          <p>
+            The health score is the average of the pillars. A company makes the list with a score of 65 or more, a market value over
+            $1 billion, and no warning signs: a Piotroski score of 3 or less, a net loss over the last 12 months, revenue down more
+            than 10%, interest coverage under 1.5x, or an Altman Z-score in the distress zone. Banks, insurers and REITs are scored on
+            returns, margins and growth instead, since cash flow and leverage ratios don't describe them.
+            The ratios are explained in <a class="text-primary hover:underline" href={config.blog}>Analyzing Financial Ratios</a>.
+          </p>
+          <p>
+            Openings come from the public job-board APIs that Greenhouse, Lever, Ashby and SmartRecruiters publish. Financial health
+            describes a company, not a team or a role. This list is a research tool, not advice.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" id="jb-config" set:html={JSON.stringify(config)} />
+  <script is:inline src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@3.0.1/plotly-basic.min.js" defer></script>
+</BaseLayout>
+
+<script>
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  declare const Plotly: any;
+  type Co = { s: string; n: string; c?: string; st?: string; sec?: string; ind?: string; cap: number; emp?: number; fl?: number; score: number;
+    pillars: Record<string, number>; r1y?: number; roic?: number; rg?: number; fcfy?: number; pio?: number; ats?: string; careers?: string; jax: number; jobs: number };
+  type Job = { s: string; t: string; f: string; loc: string; w: string; u: string; p: string; new: boolean; b?: string; bw?: string };
+  type Data = { generated_at: string; rules: { score: number; min_cap: number }; scored: number; all_scores: number[]; companies: Co[]; jobs: Job[] };
+
+  const PAGE = 50;
+  const money = (v: number) => (v >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : `$${(v / 1e6).toFixed(0)}M`);
+  const pct = (v?: number) => (v == null ? "n/a" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
+  const node = (tag: string, cls = "", t = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (t) e.textContent = t; return e; };
+  const dateFmt = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+
+  // validated chart colors per theme (see dataviz palette check)
+  const theme = () => {
+    const dark = document.documentElement.classList.contains("dark");
+    return dark
+      ? { a: "#0ea5e9", b: "#d97706", text: "#cbd5e1", muted: "#94a3b8", grid: "rgba(248,250,252,0.10)", dim: "rgba(148,163,184,0.35)", surface: "#1a2234" }
+      : { a: "#0284c7", b: "#d97706", text: "#1e293b", muted: "#64748b", grid: "#e2e8f0", dim: "rgba(100,116,139,0.30)", surface: "#ffffff" };
+  };
+
+  async function waitForPlotly() {
+    for (let i = 0; i < 100 && typeof Plotly === "undefined"; i++) await new Promise((r) => setTimeout(r, 100));
+    return typeof Plotly !== "undefined";
+  }
+
+  async function setup() {
+    const root = document.querySelector<HTMLElement>(".jb");
+    const cfgEl = document.getElementById("jb-config");
+    if (!root || !cfgEl || root.dataset.ready) return;
+    root.dataset.ready = "1";
+    const cfg = JSON.parse(cfgEl.textContent!);
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+    let data: Data;
+    try {
+      const res = await fetch(cfg.dataUrl);
+      if (!res.ok) throw new Error(String(res.status));
+      data = await res.json();
+    } catch {
+      $("jb-status").textContent = "Job listings are being built. They appear here after the first nightly data run.";
+      return;
+    }
+    const plotlyReady = await waitForPlotly();
+    const bySym = new Map(data.companies.map((c) => [c.s, c]));
+    let selected = "";
+    let easyOnly = true; // default to roles with no coding test named
+    let jobsShown = PAGE, cosShown = PAGE;
+
+    // headline tiles (whole dataset, before filters)
+    const tiles: [string, string][] = [
+      ["Made the healthy list", data.companies.length.toLocaleString()],
+      ["Matching openings", data.jobs.length.toLocaleString()],
+      ["Easier hiring process", data.jobs.filter((j) => j.b === "low").length.toLocaleString()],
+      ["New this week", data.jobs.filter((j) => j.new).length.toLocaleString()],
+    ];
+    $("jb-tiles").replaceChildren(...tiles.map(([k, v]) => {
+      const d = node("div", "bg-card rounded-lg border p-4");
+      d.append(node("dt", "text-muted-foreground text-sm", k), node("dd", "mt-1 text-2xl font-semibold tabular-nums", v));
+      return d;
+    }));
+
+    function filtered() {
+      const jobs = data.jobs.filter((j) => (!selected || j.s === selected) && (!easyOnly || j.b === "low"));
+      return { cos: data.companies, jobs };
+    }
+
+    function render() {
+      const { cos, jobs } = filtered();
+      $("jb-status").textContent = `Data as of ${new Date(data.generated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.`;
+      $("jb-body").classList.remove("hidden");
+      const clear = $("jb-clear");
+      clear.classList.toggle("hidden", !selected);
+      clear.textContent = selected ? "Show all companies" : "";
+      if (plotlyReady) { drawScatter(cos); drawHist(); }
+      drawDetail();
+      jobsShown = PAGE; cosShown = PAGE;
+      drawJobs(jobs);
+      drawCos(cos);
+    }
+
+    function layoutBase(t: ReturnType<typeof theme>) {
+      return {
+        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+        font: { family: "Inter Variable, Inter, system-ui, sans-serif", size: 12, color: t.text },
+        margin: { l: 48, r: 12, t: 8, b: 44 },
+        hoverlabel: { bgcolor: t.surface, bordercolor: t.grid, font: { color: t.text, size: 12 } },
+      };
+    }
+    const axis = (t: ReturnType<typeof theme>, title: string, extra: object = {}) => ({
+      title: { text: title, font: { color: t.muted, size: 12 } }, gridcolor: t.grid, zerolinecolor: t.muted, linecolor: t.grid, tickfont: { color: t.muted }, ...extra,
+    });
+
+    function drawScatter(cos: Co[]) {
+      const t = theme();
+      // largest first, so smaller bubbles draw on top and stay reachable under the cursor
+      const bySize = (list: Co[]) => [...list].sort((a, b) => (b.cap || 0) - (a.cap || 0));
+      const listed = bySize(cos.filter((c) => c.jobs > 0)), linked = bySize(cos.filter((c) => c.jobs === 0));
+      const size = (c: Co) => Math.max(6, Math.min(30, Math.sqrt((c.cap || 0) / 1e9) * 2.2));
+      const yOf = (c: Co) => Math.max(-0.5, Math.min(1, c.rg ?? 0));
+      const baseOpacity = (list: Co[]) => list.map((c) => (!selected || c.s === selected ? 0.7 : 0.15));
+      const trace = (list: Co[], name: string, color: string) => ({
+        type: "scatter", mode: "markers", name,
+        x: list.map((c) => c.score), y: list.map(yOf),
+        customdata: list.map((c) => c.s),
+        text: list.map((c) => `<b>${c.n}</b> (${c.s})<br>${[c.c, c.st].filter(Boolean).join(", ")}<br>Health ${c.score} · revenue growth ${pct(c.rg)}<br>${c.jobs ? `${c.jobs} matching openings` : "Search their careers page"}`),
+        hovertemplate: "%{text}<extra></extra>",
+        marker: { color, size: list.map(size), opacity: baseOpacity(list), line: { color: t.surface, width: 1 } },
+      });
+      // ring drawn over whichever bubble the cursor is on
+      const ring = { type: "scatter", mode: "markers", x: [], y: [], showlegend: false, hoverinfo: "skip",
+        marker: { size: [], color: "rgba(0,0,0,0)", line: { color: t.text, width: 2.5 } } };
+      const lists = [linked, listed];
+      Plotly.react("jb-scatter", [trace(linked, "Careers page link", t.b), trace(listed, "Openings listed here", t.a), ring], {
+        ...layoutBase(t),
+        xaxis: axis(t, "Health score"),
+        yaxis: axis(t, "Revenue growth, latest fiscal year", { tickformat: ".0%", range: [-0.3, 1.05] }),
+        legend: { orientation: "h", y: 1.08, x: 0, font: { color: t.text } },
+        dragmode: false,
+        hovermode: "closest", hoverdistance: 12,
+      }, { displayModeBar: false, responsive: true });
+      const el = $("jb-scatter") as any;
+      el.removeAllListeners?.("plotly_click");
+      el.removeAllListeners?.("plotly_hover");
+      el.removeAllListeners?.("plotly_unhover");
+      el.on("plotly_hover", (ev: any) => {
+        const p = ev.points?.[0];
+        const c = p && lists[p.curveNumber]?.[p.pointNumber];
+        if (!c) return;
+        Plotly.restyle(el, { "marker.opacity": lists.map((l) => l.map((o) => (o.s === c.s ? 0.95 : 0.12))) }, [0, 1]);
+        Plotly.restyle(el, { x: [[c.score]], y: [[yOf(c)]], "marker.size": [[size(c) + 6]] }, [2]);
+      });
+      el.on("plotly_unhover", () => {
+        Plotly.restyle(el, { "marker.opacity": lists.map(baseOpacity) }, [0, 1]);
+        Plotly.restyle(el, { x: [[]], y: [[]] }, [2]);
+      });
+      el.on("plotly_click", (ev: any) => { const s = ev.points?.[0]?.customdata; if (s) { selected = selected === s ? "" : s; render(); $("jb-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); } });
+    }
+
+    function drawHist() {
+      const t = theme();
+      const bins = new Map<number, number>();
+      for (const s of data.all_scores) { const b = Math.floor(s / 5) * 5; bins.set(b, (bins.get(b) ?? 0) + 1); }
+      const xs = [...bins.keys()].sort((a, b) => a - b);
+      const cut = data.rules.score;
+      Plotly.react("jb-hist", [{
+        type: "bar", x: xs.map((x) => x + 2.5), y: xs.map((x) => bins.get(x)), width: 4.2,
+        marker: { color: xs.map((x) => (x + 5 > cut ? t.a : t.dim)) },
+        hovertemplate: "Score %{customdata}: %{y} companies<extra></extra>", customdata: xs.map((x) => `${x} to ${x + 4}`),
+      }], {
+        ...layoutBase(t),
+        xaxis: axis(t, "Health score", { range: [0, 100] }),
+        yaxis: axis(t, "Companies"),
+        shapes: [{ type: "line", x0: cut, x1: cut, yref: "paper", y0: 0, y1: 1, line: { color: t.text, width: 1.5 } }],
+        annotations: [{ x: cut, yref: "paper", y: 1, text: `Cutoff ${cut}`, showarrow: false, xanchor: "left", xshift: 6, font: { color: t.text, size: 12 } }],
+        bargap: 0.1,
+      }, { displayModeBar: false, responsive: true });
+    }
+
+    function drawDetail() {
+      const box = $("jb-detail");
+      const c = selected ? bySym.get(selected) : undefined;
+      box.classList.toggle("hidden", !c);
+      if (!c) return;
+      $("jb-d-name").textContent = `${c.n} (${c.s})`;
+      $("jb-d-meta").textContent = [[c.c, c.st].filter(Boolean).join(", "), c.sec, c.ind].filter(Boolean).join(" · ");
+      const careers = $<HTMLAnchorElement>("jb-d-careers");
+      careers.classList.toggle("hidden", !c.careers);
+      if (c.careers) careers.href = c.careers;
+      const stats: [string, string][] = [["Health score", String(c.score)], ["Market value", money(c.cap)], ["Return on invested capital", c.roic == null ? "n/a" : `${(c.roic * 100).toFixed(1)}%`],
+        ["Revenue growth", pct(c.rg)], ["Free cash flow yield", c.fcfy == null ? "n/a" : `${(c.fcfy * 100).toFixed(1)}%`], ["Piotroski F-score", c.pio == null ? "n/a" : `${c.pio} of 9`],
+        ["1-year stock return", pct(c.r1y)], ["Employees", c.emp ? c.emp.toLocaleString() : "n/a"]];
+      $("jb-d-stats").replaceChildren(...stats.map(([k, v]) => { const d = node("div"); d.append(node("dt", "text-muted-foreground", k), node("dd", "text-lg font-semibold tabular-nums", v)); return d; }));
+      if (typeof Plotly === "undefined") return;
+      const t = theme();
+      const names = Object.keys(c.pillars);
+      const med = (k: string) => { const v = data.companies.map((x) => x.pillars[k]).filter((x) => x != null).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+      Plotly.react("jb-pillars", [
+        { type: "bar", orientation: "h", name: c.s, y: names, x: names.map((k) => c.pillars[k]), marker: { color: t.a }, hovertemplate: "%{y}: %{x:.0f}<extra>" + c.s + "</extra>", width: 0.35, offset: 0 },
+        { type: "bar", orientation: "h", name: "Healthy-list median", y: names, x: names.map(med), marker: { color: t.b }, hovertemplate: "%{y}: %{x:.0f}<extra>Median</extra>", width: 0.35, offset: -0.37 },
+      ], {
+        ...layoutBase(t), margin: { l: 110, r: 12, t: 8, b: 40 }, barmode: "group",
+        xaxis: axis(t, "Sector percentile", { range: [0, 100] }), yaxis: { ...axis(t, ""), autorange: "reversed" },
+        legend: { orientation: "h", y: -0.25, x: 0, font: { color: t.text } },
+      }, { displayModeBar: false, responsive: true });
+    }
+
+    function drawJobs(jobs: Job[]) {
+      const tbody = $("jb-jobs");
+      tbody.replaceChildren();
+      $("jb-jobs-empty").classList.toggle("hidden", jobs.length > 0);
+      $("jb-jobs-note").textContent = `${jobs.length.toLocaleString()} ${easyOnly ? "openings with an easier hiring process" : "openings"}${selected ? ` at ${bySym.get(selected)?.n}` : ""}, newest first.`;
+      for (const [id, on] of [["jb-easy", easyOnly], ["jb-all", !easyOnly]] as const) {
+        const b = $(id);
+        b.setAttribute("aria-pressed", String(on));
+        b.className = `rounded-md px-3 py-1.5 text-sm font-medium ${on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`;
+      }
+      for (const j of jobs.slice(0, jobsShown)) {
+        const c = bySym.get(j.s)!;
+        const tr = node("tr", "border-t align-top");
+        const role = node("td", "px-4 py-2");
+        const a = document.createElement("a");
+        a.href = j.u; a.target = "_blank"; a.rel = "noopener nofollow"; a.className = "font-medium hover:underline"; a.textContent = j.t;
+        role.append(a);
+        if (j.new) role.append(node("span", "bg-primary/15 text-primary ml-2 rounded px-1.5 py-0.5 text-xs font-medium", "New"));
+        const why = [j.bw, c.emp && c.emp < 5000 ? `smaller company, ${c.emp.toLocaleString()} employees` : ""].filter(Boolean).join("; ");
+        if (why) role.append(node("p", `mt-0.5 text-xs ${j.b === "low" ? "text-emerald-500" : "text-muted-foreground"}`, why));
+        const co = node("td", "px-4 py-2");
+        const cb = node("button", "text-left hover:underline", c.n);
+        cb.setAttribute("type", "button");
+        cb.addEventListener("click", () => { selected = c.s; render(); });
+        co.append(cb);
+        tr.append(role, co, node("td", "px-4 py-2 text-right tabular-nums", String(c.score)), node("td", "text-muted-foreground hidden px-4 py-2 md:table-cell", j.f),
+          node("td", "px-4 py-2", j.loc || (j.w === "remote" ? "Remote" : "Not listed")),
+          node("td", "text-muted-foreground hidden px-4 py-2 whitespace-nowrap sm:table-cell", dateFmt(j.p)));
+        const prof = node("td", "px-4 py-2 whitespace-nowrap");
+        const pl = document.createElement("a");
+        pl.href = `/jobs/${c.s.toLowerCase()}/`; pl.className = "text-primary font-medium hover:underline";
+        pl.textContent = "Hiring and financials";
+        pl.setAttribute("aria-label", `${c.n}: hiring process and financials`);
+        prof.append(pl);
+        tr.append(prof);
+        tbody.append(tr);
+      }
+      const more = $("jb-more");
+      more.classList.toggle("hidden", jobs.length <= jobsShown);
+      more.textContent = `Show more (${(jobs.length - jobsShown).toLocaleString()} left)`;
+      more.onclick = () => { jobsShown += PAGE; drawJobs(jobs); };
+    }
+
+    function drawCos(cos: Co[]) {
+      const tbody = $("jb-cos");
+      tbody.replaceChildren();
+      cos.slice(0, cosShown).forEach((c, i) => {
+        const tr = node("tr", `border-t ${c.s === selected ? "bg-primary/10" : ""}`);
+        const name = node("td", "px-4 py-2");
+        const b = node("button", "text-left hover:underline", "");
+        b.setAttribute("type", "button");
+        b.append(node("span", "font-medium", c.n), node("span", "text-muted-foreground ml-1 text-xs", c.s));
+        b.addEventListener("click", () => { selected = selected === c.s ? "" : c.s; render(); $("jb-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+        name.append(b);
+        const jobsTd = node("td", "px-4 py-2 whitespace-nowrap");
+        const n = c.jobs;
+        if (n) jobsTd.append(node("span", "font-medium", `${n} listed`));
+        if (c.careers) {
+          const a = document.createElement("a");
+          a.href = c.careers; a.target = "_blank"; a.rel = "noopener nofollow"; a.className = `text-primary hover:underline ${n ? "ml-2 text-xs" : ""}`;
+          a.textContent = n ? "careers" : "Search careers";
+          jobsTd.append(a);
+        } else if (!n) jobsTd.append(node("span", "text-muted-foreground", "n/a"));
+        tr.append(node("td", "text-muted-foreground px-4 py-2 text-right", String(i + 1)), name,
+          node("td", "hidden px-4 py-2 md:table-cell", [c.c, c.st].filter(Boolean).join(", ")),
+          node("td", "text-muted-foreground hidden px-4 py-2 lg:table-cell", c.sec ?? ""),
+          node("td", "px-4 py-2 text-right font-medium", String(c.score)),
+          node("td", "hidden px-4 py-2 text-right sm:table-cell", money(c.cap)), jobsTd);
+        tbody.append(tr);
+      });
+      const more = $("jb-cos-more");
+      more.classList.toggle("hidden", cos.length <= cosShown);
+      more.textContent = `Show more (${(cos.length - cosShown).toLocaleString()} left)`;
+      more.onclick = () => { cosShown += PAGE; drawCos(cos); };
+    }
+
+    $("jb-clear").addEventListener("click", () => { selected = ""; render(); });
+    $("jb-easy").addEventListener("click", () => { easyOnly = true; render(); });
+    $("jb-all").addEventListener("click", () => { easyOnly = false; render(); });
+    // redraw charts when the site theme toggles
+    new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    render();
+  }
+  setup();
+  document.addEventListener("astro:after-swap", setup);
+</script>

@@ -120,3 +120,69 @@ CREATE OR REPLACE VIEW florida_company AS
 SELECT * FROM company
 WHERE state = 'FL' AND exchange IN ('NYSE', 'NASDAQ', 'AMEX')
   AND coalesce(is_actively_trading, TRUE) AND NOT coalesce(is_adr, FALSE);
+
+-- v2: cash flow statement and the rest of the ratio set (efficiency, liquidity, solvency, valuation)
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS operating_cash_flow DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS capex DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS free_cash_flow DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS buybacks DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS dividends_paid DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS stock_comp DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS quick_ratio DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS cash_ratio DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS asset_turnover DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS inventory_turnover DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS receivables_turnover DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS interest_coverage DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS debt_to_assets DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS net_debt_to_ebitda DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS price_to_sales DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS price_to_fcf DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS earnings_yield DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS payout_ratio DOUBLE;
+ALTER TABLE fundamentals_annual ADD COLUMN IF NOT EXISTS ebitda_margin DOUBLE;
+
+-- v3: per-company API snapshots (latest response per source), national coverage for the screener
+CREATE TABLE IF NOT EXISTS snapshot (
+    symbol      VARCHAR NOT NULL,
+    source      VARCHAR NOT NULL,
+    payload     JSON,
+    fetched_at  TIMESTAMP NOT NULL,
+    PRIMARY KEY (symbol, source)
+);
+
+-- market-wide series (treasury rates, sector performance, calendars), one row per source per day
+CREATE TABLE IF NOT EXISTS market_snapshot (
+    source      VARCHAR NOT NULL,
+    as_of       DATE NOT NULL,
+    payload     JSON,
+    fetched_at  TIMESTAMP NOT NULL,
+    PRIMARY KEY (source, as_of)
+);
+
+-- v4: job screener. Where each healthy company posts jobs, and the matching openings.
+CREATE TABLE IF NOT EXISTS careers (
+    symbol         VARCHAR PRIMARY KEY,
+    ats            VARCHAR,          -- greenhouse | lever | ashby | smartrecruiters | workday | icims | oracle | none
+    board          VARCHAR,          -- board token, or host/tenant/site for workday
+    url            VARCHAR,          -- where a person should go to see openings
+    discovered_at  TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS job_posting (
+    symbol      VARCHAR NOT NULL,
+    job_id      VARCHAR NOT NULL,
+    ats         VARCHAR,
+    title       VARCHAR,
+    family      VARCHAR,             -- data engineering | analytics | data science and ML | AI
+    location    VARCHAR,
+    where_tag   VARCHAR,             -- jacksonville | florida | remote | us | international
+    url         VARCHAR,
+    posted_at   DATE,
+    first_seen  DATE NOT NULL,
+    last_seen   DATE NOT NULL,
+    PRIMARY KEY (symbol, job_id)
+);
+-- barrier to entry: low = no coding test named in the posting or implied by the title
+ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS barrier VARCHAR;
+ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS barrier_why VARCHAR;

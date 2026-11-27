@@ -27,6 +27,8 @@ from pathlib import Path
 import duckdb
 import requests
 
+import jobs as jobmod
+
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 DB_PATH = Path(os.environ.get("TRACKER_DB", ROOT / "warehouse.duckdb"))
@@ -37,7 +39,7 @@ BENCHMARK = "SPY"
 EXCHANGES = ("NYSE", "NASDAQ", "AMEX")
 PRICE_YEARS = 5
 FUNDAMENTAL_YEARS = 5
-PROFILE_MAX_AGE_DAYS = 7
+PROFILE_MAX_AGE_DAYS = 1  # daily: the national screener needs current price and market value
 FUNDAMENTALS_MAX_AGE_DAYS = 7
 PEERS_MAX_AGE_DAYS = 7
 NEWS_LOOKBACK_DAYS = 7
@@ -290,13 +292,16 @@ def job_prices(con, fmp: FMP) -> None:
 FUND_COLS = ["symbol", "fiscal_year", "period_end", "currency", "revenue", "net_income", "eps_diluted",
              "gross_margin", "operating_margin", "net_margin", "roe", "roa", "roic", "current_ratio",
              "debt_to_equity", "pe_ratio", "price_to_book", "ev_to_ebitda", "dividend_yield", "fcf_yield",
-             "market_cap", "payload", "loaded_at"]
+             "market_cap", "operating_cash_flow", "capex", "free_cash_flow", "buybacks", "dividends_paid",
+             "stock_comp", "quick_ratio", "cash_ratio", "asset_turnover", "inventory_turnover",
+             "receivables_turnover", "interest_coverage", "debt_to_assets", "net_debt_to_ebitda", "price_to_sales",
+             "price_to_fcf", "earnings_yield", "payout_ratio", "ebitda_margin", "payload", "loaded_at"]
 
 
 def fetch_fundamentals(fmp: FMP, sym: str) -> list[dict]:
-    """Annual ratios, key metrics and income statement merged by fiscal year (3 calls)."""
+    """Annual ratios, key metrics, income and cash flow statements merged by fiscal year (4 calls)."""
     years: dict[int, dict] = defaultdict(dict)
-    for endpoint in ("ratios", "key-metrics", "income-statement"):
+    for endpoint in ("ratios", "key-metrics", "income-statement", "cash-flow-statement"):
         for r in fmp.get(endpoint, symbol=sym, period="annual", limit=FUNDAMENTAL_YEARS) or []:
             fy = r.get("fiscalYear")
             if fy and str(fy).isdigit():
@@ -314,7 +319,19 @@ def fetch_fundamentals(fmp: FMP, sym: str) -> list[dict]:
             "debt_to_equity": num(p.get("debtToEquityRatio")), "pe_ratio": num(p.get("priceToEarningsRatio")),
             "price_to_book": num(p.get("priceToBookRatio")), "ev_to_ebitda": num(p.get("evToEBITDA")),
             "dividend_yield": num(p.get("dividendYield")), "fcf_yield": num(p.get("freeCashFlowYield")),
-            "market_cap": num(p.get("marketCap")), "payload": json.dumps(p), "loaded_at": now,
+            "market_cap": num(p.get("marketCap")),
+            "operating_cash_flow": num(p.get("operatingCashFlow")), "capex": num(p.get("capitalExpenditure")),
+            "free_cash_flow": num(p.get("freeCashFlow")), "buybacks": num(p.get("commonStockRepurchased")),
+            "dividends_paid": num(p.get("commonDividendsPaid", p.get("netDividendsPaid"))),
+            "stock_comp": num(p.get("stockBasedCompensation")), "quick_ratio": num(p.get("quickRatio")),
+            "cash_ratio": num(p.get("cashRatio")), "asset_turnover": num(p.get("assetTurnover")),
+            "inventory_turnover": num(p.get("inventoryTurnover")),
+            "receivables_turnover": num(p.get("receivablesTurnover")),
+            "interest_coverage": num(p.get("interestCoverageRatio")), "debt_to_assets": num(p.get("debtToAssetsRatio")),
+            "net_debt_to_ebitda": num(p.get("netDebtToEBITDA")), "price_to_sales": num(p.get("priceToSalesRatio")),
+            "price_to_fcf": num(p.get("priceToFreeCashFlowRatio")), "earnings_yield": num(p.get("earningsYield")),
+            "payout_ratio": num(p.get("dividendPayoutRatio")), "ebitda_margin": num(p.get("ebitdaMargin")),
+            "payload": json.dumps(p), "loaded_at": now,
         })
     return out
 
@@ -328,8 +345,9 @@ def job_fundamentals(con, fmp: FMP, max_age_days: int = FUNDAMENTALS_MAX_AGE_DAY
                 UNION SELECT p.peer_symbol FROM peer p JOIN company c ON c.symbol = p.peer_symbol
                       WHERE c.exchange IN ('NYSE', 'NASDAQ', 'AMEX'))  -- Starter serves US listings only
             SELECT w.symbol FROM wanted w
-            LEFT JOIN (SELECT symbol, max(loaded_at) AS t FROM fundamentals_annual GROUP BY symbol) f USING (symbol)
-            WHERE f.t IS NULL OR f.t < now() - to_days(?) ORDER BY 1""", [max_age_days]).fetchall()]
+            LEFT JOIN (SELECT symbol, max(loaded_at) AS t, bool_or(payload LIKE '%"operatingCashFlow"%') AS has_cf
+                       FROM fundamentals_annual GROUP BY symbol) f USING (symbol)
+            WHERE f.t IS NULL OR f.t < now() - to_days(?) OR NOT f.has_cf ORDER BY 1""", [max_age_days]).fetchall()]
         print(f"    fundamentals due: {len(due)}")
         batch = []
         for _, rows in fan_out(lambda s: fetch_fundamentals(fmp, s), due, "fundamentals"):
@@ -374,6 +392,163 @@ def job_news(con, fmp: FMP) -> None:
                                              "image", "summary", "loaded_at"], rows)
 
 
+# --------------------------------------------------------------------------- snapshots (national)
+
+# source: (endpoint, extra params, max age in days, scope). Scope "us" is every active US listing,
+# "fl" is Florida companies only. Each run refreshes what is stale, oldest first, within a call budget,
+# so weekly sources spread across the week instead of landing on one night.
+SNAPSHOTS = {
+    "price_change": ("stock-price-change", {}, 1, "us"),
+    "ratios_ttm": ("ratios-ttm", {}, 7, "us"),
+    "metrics_ttm": ("key-metrics-ttm", {}, 7, "us"),
+    "growth": ("income-statement-growth", {"period": "annual", "limit": 1}, 14, "us"),
+    "scores": ("financial-scores", {}, 7, "us"),
+    "target": ("price-target-consensus", {}, 7, "us"),
+    "grades": ("grades-consensus", {}, 7, "us"),
+    "earnings": ("earnings", {"limit": 8}, 7, "us"),
+    # Florida pages only
+    "insider": ("insider-trading/search", {"limit": 40}, 7, "fl"),
+    "grade_history": ("grades", {"limit": 20}, 7, "fl"),
+    "estimates": ("analyst-estimates", {"period": "annual", "limit": 4}, 14, "fl"),
+    "dividends": ("dividends", {"limit": 24}, 14, "fl"),
+    "segments": ("revenue-product-segmentation", {"period": "annual"}, 30, "fl"),
+    "employees": ("employee-count", {"limit": 10}, 30, "fl"),
+}
+SNAPSHOT_BUDGET = int(os.environ.get("SNAPSHOT_BUDGET", "10000"))  # calls per run, about 36 minutes
+
+
+def job_snapshots(con, fmp: FMP, budget: int = SNAPSHOT_BUDGET, only: list[str] | None = None) -> None:
+    """Refresh stale per-company snapshots, never-fetched first, within a call budget."""
+    with run_job(con, fmp, "snapshots") as stats:
+        us = [r[0] for r in con.execute("""
+            SELECT u.symbol FROM universe u JOIN company c USING (symbol)
+            WHERE u.last_seen >= current_date - 7 AND c.exchange IN ('NYSE', 'NASDAQ', 'AMEX')""").fetchall()]
+        fl = tracked_symbols(con)
+        sources = [s for s in SNAPSHOTS if not only or s in only]
+        cap = dict(con.execute("SELECT symbol, coalesce(market_cap, 0) FROM company").fetchall())
+        plan = {}
+        for src in sources:
+            endpoint, params, max_age, scope = SNAPSHOTS[src]
+            universe = us if scope == "us" else fl
+            last = dict(con.execute("SELECT symbol, fetched_at FROM snapshot WHERE source = ?", [src]).fetchall())
+            cutoff = dt.datetime.now() - dt.timedelta(days=max_age) + dt.timedelta(hours=3)
+            # never fetched first, then oldest; ties go to the largest companies
+            due = sorted((s for s in universe if s not in last or last[s] < cutoff),
+                         key=lambda s: (last.get(s, dt.datetime.min), -cap.get(s, 0)))
+            # steady state: 1/max_age of the universe each night, plus 25% to work down any backlog
+            plan[src] = {"due": due, "take": min(len(due), -(-len(universe) * 5 // (max_age * 4))), "n": len(universe)}
+        # if the steady-state plan exceeds the budget, scale every source down evenly
+        want = sum(p["take"] for p in plan.values())
+        if want > budget:
+            for p in plan.values():
+                p["take"] = p["take"] * budget // want
+        # leftover budget goes to backlog, shortest refresh cycle first
+        spare = budget - sum(p["take"] for p in plan.values())
+        for src in sorted(plan, key=lambda s: SNAPSHOTS[s][2]):
+            extra = min(spare, len(plan[src]["due"]) - plan[src]["take"])
+            plan[src]["take"] += extra
+            spare -= extra
+
+        for src in sources:
+            endpoint, params, _, _ = SNAPSHOTS[src]
+            due = plan[src]["due"][: plan[src]["take"]]
+            print(f"    {src}: refreshing {len(due)} of {len(plan[src]['due'])} due ({plan[src]['n']} tracked)")
+            now = dt.datetime.now()
+            rows = []
+            keep = {f for (sname, f, _) in SCREEN_FIELDS.values() if sname == src}
+            for sym, data in fan_out(lambda s: fmp.get(endpoint, symbol=s, **params), due, src):
+                if keep and isinstance(data, list):  # national TTM sources: store only the fields the screener reads
+                    data = [{k: v for k, v in r.items() if k in keep} for r in data[:1]]
+                rows.append({"symbol": sym, "source": src, "payload": json.dumps(data), "fetched_at": now})
+                if len(rows) >= 500:
+                    stats["rows"] += upsert(con, "snapshot", ["symbol", "source", "payload", "fetched_at"], rows)
+                    rows = []
+            stats["rows"] += upsert(con, "snapshot", ["symbol", "source", "payload", "fetched_at"], rows)
+
+
+CAREERS_PER_RUN = int(os.environ.get("CAREERS_PER_RUN", "250"))
+
+
+def job_careers(con, fmp=None, limit: int = CAREERS_PER_RUN) -> None:
+    """Find where each healthy company posts jobs. New companies first; misses retried monthly, hits quarterly."""
+    with run_job(con, None, "careers") as stats:
+        rows, companies = build_screener_rows(con)
+        health = jobmod.health_scores(rows)
+        site = dict(con.execute("SELECT symbol, website FROM company").fetchall())
+        known = {r[0]: (r[1], r[2]) for r in con.execute("SELECT symbol, ats, discovered_at FROM careers").fetchall()}
+        now = dt.datetime.now()
+        due = []
+        for r in sorted(rows, key=lambda r: -(r.get("cap") or 0)):
+            h = health.get(r["s"])
+            if not h or not jobmod.is_healthy(h, r.get("cap")):
+                continue
+            k = known.get(r["s"])
+            age = (now - k[1]).days if k else None
+            if k is None or (k[0] == "none" and age >= 30) or age >= 90:
+                due.append(r)
+        due = due[:limit]
+        print(f"    careers to discover: {len(due)}")
+        found = []
+        with ThreadPoolExecutor(6) as pool:
+            for r, res in zip(due, pool.map(lambda r: jobmod.discover(r["s"], r["n"], site.get(r["s"])), due)):
+                ats, board, url = res
+                found.append({"symbol": r["s"], "ats": ats, "board": board, "url": url, "discovered_at": now})
+        stats["rows"] = upsert(con, "careers", ["symbol", "ats", "board", "url", "discovered_at"], found)
+        by = defaultdict(int)
+        for f in found:
+            by[f["ats"]] += 1
+        print("    found:", dict(by))
+
+
+def job_jobs(con, fmp=None) -> None:
+    """Pull openings from the official public job-board APIs and keep data, analytics and AI roles in scope."""
+    with run_job(con, None, "jobs") as stats:
+        boards = [tuple(r) for r in con.execute(
+            "SELECT symbol, ats, board FROM careers WHERE ats IN ('greenhouse', 'lever', 'ashby', 'smartrecruiters')").fetchall()]
+        matches, ok = jobmod.pull_all(boards)
+        print(f"    boards answered: {ok} of {len(boards)}, matching openings: {len(matches)}")
+        if boards and ok < len(boards) * 0.5:
+            raise RuntimeError(f"only {ok} of {len(boards)} job boards answered")
+        today = dt.date.today()
+        first = {(a, b): c for a, b, c in con.execute("SELECT symbol, job_id, first_seen FROM job_posting").fetchall()}
+        stats["rows"] = upsert(con, "job_posting",
+            ["symbol", "job_id", "ats", "title", "family", "location", "where_tag", "url", "posted_at", "first_seen", "last_seen",
+             "barrier", "barrier_why"],
+            [{**m, "first_seen": first.get((m["symbol"], m["job_id"]), today), "last_seen": today} for m in matches])
+        # anything seen today that this pull no longer keeps (closed, or filtered out by the rules) drops off
+        con.execute("CREATE OR REPLACE TEMP TABLE kept AS SELECT * FROM (VALUES ('', '')) t(symbol, job_id) WHERE false")
+        if matches:
+            con.executemany("INSERT INTO kept VALUES (?, ?)", [(m["symbol"], m["job_id"]) for m in matches])
+        con.execute("DELETE FROM job_posting WHERE last_seen = ? AND (symbol, job_id) NOT IN (SELECT symbol, job_id FROM kept)",
+                    [today])
+
+
+MARKET_SOURCES = {
+    "treasury": ("treasury-rates", lambda d: {"from": (d - dt.timedelta(days=400)).isoformat()}),
+    "sectors": ("sector-performance-snapshot", lambda d: {"date": last_business_day(d + dt.timedelta(days=1)).isoformat()}),
+    "earnings_calendar": ("earnings-calendar", lambda d: {"from": d.isoformat(), "to": (d + dt.timedelta(days=21)).isoformat()}),
+    "dividends_calendar": ("dividends-calendar", lambda d: {"from": d.isoformat(), "to": (d + dt.timedelta(days=21)).isoformat()}),
+    "gainers": ("biggest-gainers", lambda d: {}),
+    "losers": ("biggest-losers", lambda d: {}),
+    "actives": ("most-actives", lambda d: {}),
+}
+
+
+def job_market(con, fmp: FMP) -> None:
+    """Market-wide series: rates, sector moves, earnings and dividend calendars, movers (about 7 calls)."""
+    with run_job(con, fmp, "market") as stats:
+        today = dt.date.today()
+        rows = []
+        for src, (endpoint, params) in MARKET_SOURCES.items():
+            try:
+                data = fmp.get(endpoint, **params(today))
+            except PlanRestricted as e:
+                print(f"    {src}: {e}")
+                continue
+            rows.append({"source": src, "as_of": today, "payload": json.dumps(data), "fetched_at": dt.datetime.now()})
+        stats["rows"] = upsert(con, "market_snapshot", ["source", "as_of", "payload", "fetched_at"], rows)
+
+
 # --------------------------------------------------------------------------- export + health
 
 
@@ -388,13 +563,31 @@ def write_json(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, default=str, separators=(",", ":")))
 
 
-FUND_EXPORT = ("fiscal_year, revenue, net_income, eps_diluted, gross_margin, operating_margin, net_margin, roe, roa, "
-               "roic, current_ratio, debt_to_equity, pe_ratio, price_to_book, ev_to_ebitda, dividend_yield, fcf_yield")
+METRICS = ["revenue", "revenue_growth", "net_income", "eps_diluted", "gross_margin", "operating_margin",
+           "ebitda_margin", "net_margin", "roe", "roa", "roic", "current_ratio", "quick_ratio", "cash_ratio",
+           "asset_turnover", "inventory_turnover", "receivables_turnover", "debt_to_equity", "debt_to_assets",
+           "interest_coverage", "net_debt_to_ebitda", "pe_ratio", "price_to_book", "price_to_sales", "ev_to_ebitda",
+           "price_to_fcf", "earnings_yield", "dividend_yield", "payout_ratio", "operating_cash_flow", "capex",
+           "free_cash_flow", "fcf_margin", "fcf_conversion", "fcf_yield", "buybacks", "dividends_paid", "stock_comp"]
+FUND_EXPORT = "fiscal_year, " + ", ".join(METRICS)
+
+# derived measures live in one view so pages, peers and the screener agree
+METRIC_VIEW = """
+CREATE OR REPLACE TEMP VIEW metric_annual AS
+SELECT *,
+       revenue / nullif(lag(revenue) OVER (PARTITION BY symbol ORDER BY fiscal_year), 0) - 1 AS revenue_growth,
+       free_cash_flow / nullif(revenue, 0) AS fcf_margin,
+       CASE WHEN net_income > 0 THEN free_cash_flow / net_income END AS fcf_conversion
+FROM fundamentals_annual"""
 
 
 def job_export(con) -> None:
     """Static JSON for the page: one index file plus one file per company."""
     with run_job(con, None, "export") as stats:
+        con.execute(METRIC_VIEW)
+        latest_sql = f"""SELECT symbol, {FUND_EXPORT} FROM metric_annual
+                         QUALIFY row_number() OVER (PARTITION BY symbol ORDER BY fiscal_year DESC) = 1"""
+        latest = {r["symbol"]: r for r in rows_as_dicts(con, latest_sql)}
         index = rows_as_dicts(con, """
             WITH px AS (
                 SELECT symbol, date, close,
@@ -419,6 +612,9 @@ def job_export(con) -> None:
             LEFT JOIN yr USING (symbol) LEFT JOIN fy USING (symbol)
             ORDER BY c.market_cap DESC NULLS LAST""")
 
+        for co in index:  # latest fiscal year metrics for the screener
+            m = latest.get(co["symbol"])
+            co["metrics"] = {k: v for k, v in m.items() if k != "symbol" and v is not None} if m else {}
         out = EXPORT_DIR
         write_json(out / "companies.json", {"generated_at": dt.datetime.now().isoformat(timespec="seconds"),
                                             "benchmark": BENCHMARK, "companies": index})
@@ -433,8 +629,7 @@ def job_export(con) -> None:
                 SELECT p.peer_symbol AS symbol, coalesce(c.company_name, p.peer_name) AS name, c.city, c.state,
                        c.market_cap, f.* EXCLUDE (symbol)
                 FROM peer p LEFT JOIN company c ON c.symbol = p.peer_symbol
-                LEFT JOIN (SELECT symbol, {FUND_EXPORT} FROM fundamentals_annual
-                           QUALIFY row_number() OVER (PARTITION BY symbol ORDER BY fiscal_year DESC) = 1) f
+                LEFT JOIN ({latest_sql}) f
                        ON f.symbol = p.peer_symbol
                 WHERE p.symbol = ? AND c.exchange IN ('NYSE', 'NASDAQ', 'AMEX')
                 ORDER BY c.market_cap DESC NULLS LAST""", [s])
@@ -442,19 +637,189 @@ def job_export(con) -> None:
                 "profile": profile,
                 "prices": [[str(d), c, v] for d, c, v in con.execute(
                     "SELECT date, close, volume FROM price_daily WHERE symbol = ? ORDER BY date", [s]).fetchall()],
-                "fundamentals": rows_as_dicts(con, f"SELECT {FUND_EXPORT} FROM fundamentals_annual "
+                "fundamentals": rows_as_dicts(con, f"SELECT {FUND_EXPORT} FROM metric_annual "
                                                    "WHERE symbol = ? ORDER BY fiscal_year", [s]),
                 "peers": peers,
                 "news": rows_as_dicts(con, "SELECT published_at, title, publisher, site, url, image, summary "
                                            "FROM news WHERE symbol = ? ORDER BY published_at DESC LIMIT 25", [s]),
+                # analyst, earnings, insider, dividend, segment and score snapshots, keyed by source
+                "extra": {src: json.loads(payload) for src, payload in con.execute(
+                    "SELECT source, payload FROM snapshot WHERE symbol = ?", [s]).fetchall()},
             })
         # drop files for companies that left the list
         keep = {f"{c['symbol']}.json" for c in index}
         for f in (out / "company").glob("*.json"):
             if f.name not in keep:
                 f.unlink()
+        n_screen = export_screener(con, out)
+        print(f"    screener rows: {n_screen}")
         stats["rows"] = len(index)
         write_json(out / "health.json", health_report(con))
+
+
+def _first(payload):
+    d = json.loads(payload) if isinstance(payload, str) else payload
+    return (d[0] if isinstance(d, list) and d else d) or {}
+
+
+def _r(v, digits=4):
+    return None if v is None or not isinstance(v, (int, float)) or v != v else round(float(v), digits)
+
+
+# screener field -> (snapshot source, payload key, scale). price_change reports percents.
+SCREEN_FIELDS = {
+    "r1d": ("price_change", "1D", 0.01), "r1m": ("price_change", "1M", 0.01), "r3m": ("price_change", "3M", 0.01),
+    "r6m": ("price_change", "6M", 0.01), "ytd": ("price_change", "ytd", 0.01), "r1y": ("price_change", "1Y", 0.01),
+    "r3y": ("price_change", "3Y", 0.01), "r5y": ("price_change", "5Y", 0.01),
+    "gm": ("ratios_ttm", "grossProfitMarginTTM", 1), "om": ("ratios_ttm", "operatingProfitMarginTTM", 1),
+    "nm": ("ratios_ttm", "netProfitMarginTTM", 1), "cr": ("ratios_ttm", "currentRatioTTM", 1),
+    "qr": ("ratios_ttm", "quickRatioTTM", 1), "de": ("ratios_ttm", "debtToEquityRatioTTM", 1),
+    "ic": ("ratios_ttm", "interestCoverageRatioTTM", 1), "pe": ("ratios_ttm", "priceToEarningsRatioTTM", 1),
+    "peg": ("ratios_ttm", "priceToEarningsGrowthRatioTTM", 1), "ps": ("ratios_ttm", "priceToSalesRatioTTM", 1),
+    "pb": ("ratios_ttm", "priceToBookRatioTTM", 1), "pfcf": ("ratios_ttm", "priceToFreeCashFlowRatioTTM", 1),
+    "dy": ("ratios_ttm", "dividendYieldTTM", 1), "pay": ("ratios_ttm", "dividendPayoutRatioTTM", 1),
+    "at": ("ratios_ttm", "assetTurnoverTTM", 1),
+    "roe": ("metrics_ttm", "returnOnEquityTTM", 1), "roa": ("metrics_ttm", "returnOnAssetsTTM", 1),
+    "roic": ("metrics_ttm", "returnOnInvestedCapitalTTM", 1), "eve": ("metrics_ttm", "evToEBITDATTM", 1),
+    "nde": ("metrics_ttm", "netDebtToEBITDATTM", 1), "fcfy": ("metrics_ttm", "freeCashFlowYieldTTM", 1),
+    "ey": ("metrics_ttm", "earningsYieldTTM", 1), "iq": ("metrics_ttm", "incomeQualityTTM", 1),
+    "rg": ("growth", "growthRevenue", 1), "ng": ("growth", "growthNetIncome", 1), "eg": ("growth", "growthEPS", 1),
+    "pio": ("scores", "piotroskiScore", 1), "alt": ("scores", "altmanZScore", 1),
+}
+
+
+def build_screener_rows(con) -> tuple[list[dict], list[dict]]:
+    """One compact row per US listing from profiles and snapshots. Returns (rows, company records)."""
+    snaps: dict[str, dict[str, object]] = defaultdict(dict)
+    for sym, src, payload in con.execute("""
+            SELECT symbol, source, payload FROM snapshot
+            WHERE source IN ('price_change', 'ratios_ttm', 'metrics_ttm', 'growth', 'scores', 'target', 'grades', 'earnings')""").fetchall():
+        snaps[sym][src] = json.loads(payload)
+    companies = rows_as_dicts(con, """
+        SELECT c.symbol, c.company_name, c.state, c.city, c.sector, c.industry, c.exchange, c.market_cap, c.price,
+               c.employees, c.symbol IN (SELECT symbol FROM florida_company) AS fl
+        FROM universe u JOIN company c USING (symbol)
+        WHERE u.last_seen >= current_date - 7 AND c.exchange IN ('NYSE', 'NASDAQ', 'AMEX') AND c.market_cap > 0""")
+    today = dt.date.today().isoformat()
+    rows = []
+    for c in companies:
+        sn = snaps.get(c["symbol"], {})
+        row = {"s": c["symbol"], "n": c["company_name"], "st": c["state"], "c": c["city"], "sec": c["sector"],
+               "ind": c["industry"], "cap": c["market_cap"], "px": c["price"], "emp": c["employees"]}
+        if c["fl"]:
+            row["fl"] = 1
+        for key, (src, field, scale) in SCREEN_FIELDS.items():
+            v = _first(sn.get(src, [])).get(field) if src in sn else None
+            if isinstance(v, (int, float)):
+                row[key] = _r(v * scale)
+        tgt = _first(sn.get("target", [])).get("targetConsensus") if "target" in sn else None
+        if tgt and c["price"]:
+            row["tgt"] = _r(tgt, 2)
+            row["up"] = _r(tgt / c["price"] - 1)
+        g = _first(sn.get("grades", [])) if "grades" in sn else {}
+        if g.get("consensus"):
+            row["con"] = g["consensus"]
+            row["nA"] = sum(int(g.get(k) or 0) for k in ("strongBuy", "buy", "hold", "sell", "strongSell"))
+        er = sn.get("earnings") or []
+        if isinstance(er, list) and er:
+            upcoming = sorted(e["date"] for e in er if e.get("epsActual") is None and e.get("date", "") >= today)
+            if upcoming:
+                row["next"] = upcoming[0]
+            past = [e for e in sorted(er, key=lambda e: e.get("date", ""), reverse=True)
+                    if e.get("epsActual") is not None and e.get("epsEstimated")]
+            if past:
+                e0 = past[0]
+                row["surp"] = _r((e0["epsActual"] - e0["epsEstimated"]) / abs(e0["epsEstimated"]))
+                row["beats"] = sum(1 for e in past[:4] if e["epsActual"] > e["epsEstimated"])
+                row["nq"] = min(4, len(past))
+        rows.append({k: v for k, v in row.items() if v is not None})
+    return rows, companies
+
+
+def export_screener(con, out: Path) -> int:
+    """National screener rows plus market-wide data. Keys are short to keep the file small."""
+    rows, companies = build_screener_rows(con)
+    health = jobmod.health_scores(rows)
+    for r in rows:
+        if r["s"] in health:
+            r["hs"] = health[r["s"]]["score"]
+    write_json(out / "screener.json", {"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "rows": rows})
+
+    # market-wide: latest of each source, trimmed to what the pages show
+    names = {c["symbol"]: c for c in companies}
+    market = {"generated_at": dt.datetime.now().isoformat(timespec="seconds")}
+    for src, payload in con.execute("""
+            SELECT source, arg_max(payload, as_of) FROM market_snapshot GROUP BY source""").fetchall():
+        data = json.loads(payload) or []
+        if src in ("earnings_calendar", "dividends_calendar", "gainers", "losers", "actives"):
+            keep = []
+            for e in data:
+                co = names.get(e.get("symbol"))
+                if not co or (co["market_cap"] or 0) < 3e8:  # US listings over $300M only
+                    continue
+                e = {k: v for k, v in e.items() if v is not None and k not in ("lastUpdated", "image")}
+                e.update({"n": co["company_name"], "cap": co["market_cap"], "st": co["state"], "sec": co["sector"]})
+                keep.append(e)
+            keep.sort(key=lambda e: -(e["cap"] or 0))
+            data = keep[:400]
+        elif src == "treasury":
+            data = sorted(data, key=lambda r: r["date"])
+        market[src] = data
+    write_json(out / "market.json", market)
+    export_jobs(con, out, rows, health)
+    return len(rows)
+
+
+def export_jobs(con, out: Path, rows: list[dict], health: dict) -> None:
+    """jobs.json: healthy companies with score breakdowns, careers links and matching openings."""
+    careers = {r["symbol"]: r for r in rows_as_dicts(con, "SELECT * FROM careers")}
+    postings = rows_as_dicts(con, """
+        SELECT symbol, title, family, location, where_tag, url, posted_at, first_seen, barrier, barrier_why
+        FROM job_posting WHERE last_seen >= current_date - 1 ORDER BY first_seen DESC, posted_at DESC""")
+    per = defaultdict(lambda: {"jax": 0, "all": 0})
+    for j in postings:
+        per[j["symbol"]]["all"] += 1
+        per[j["symbol"]]["jax"] += j["where_tag"] == "jacksonville"
+    companies = []
+    for r in rows:
+        h = health.get(r["s"])
+        if not h or not jobmod.is_healthy(h, r.get("cap")):
+            continue
+        c = careers.get(r["s"], {})
+        companies.append({
+            "s": r["s"], "n": r["n"], "c": r.get("c"), "st": r.get("st"), "sec": r.get("sec"), "ind": r.get("ind"),
+            "cap": r.get("cap"), "emp": r.get("emp"), "fl": r.get("fl"), "score": h["score"], "pillars": h["pillars"],
+            "r1y": r.get("r1y"), "roic": r.get("roic"), "rg": r.get("rg"), "fcfy": r.get("fcfy"), "pio": r.get("pio"),
+            "ats": c.get("ats"), "careers": c.get("url"), "jax": per[r["s"]]["jax"], "jobs": per[r["s"]]["all"],
+        })
+    companies.sort(key=lambda c: -c["score"])
+    healthy = {c["s"] for c in companies}
+
+    # profile and TTM ratios for companies with openings: each gets a page at /jobs/<symbol>/
+    with_jobs = [c for c in companies if c["jobs"]]
+    by_row = {r["s"]: r for r in rows}
+    profiles = {p["symbol"]: p for p in rows_as_dicts(con, f"""
+        SELECT symbol, ceo, website, description, ipo_date, image, exchange, address, zip
+        FROM company WHERE symbol IN ({",".join("?" * len(with_jobs)) or "NULL"})""", [c["s"] for c in with_jobs])}
+    for c in with_jobs:
+        p, r = profiles.get(c["s"], {}), by_row[c["s"]]
+        c["p"] = {"ceo": p.get("ceo"), "web": p.get("website"), "desc": p.get("description"),
+                  "ipo": str(p.get("ipo_date") or "") or None, "img": p.get("image"), "ex": p.get("exchange"),
+                  "addr": ", ".join(x for x in (p.get("address"), r.get("c"), r.get("st"), p.get("zip")) if x) or None}
+        c["fin"] = {k: r[k] for k in ("px", "gm", "om", "nm", "cr", "qr", "de", "ic", "pe", "ps", "pb", "pfcf", "dy",
+                                      "pay", "alt") if r.get(k) is not None}
+    week_ago = (dt.date.today() - dt.timedelta(days=7)).isoformat()
+    jobs = [{"s": j["symbol"], "t": j["title"], "f": j["family"], "loc": j["location"], "w": j["where_tag"],
+             "u": j["url"], "p": str(j["posted_at"] or ""), "new": str(j["first_seen"]) >= week_ago,
+             "b": j["barrier"], "bw": j["barrier_why"]}
+            for j in postings if j["symbol"] in healthy]
+    write_json(out / "jobs.json", {
+        "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "rules": {"score": jobmod.HEALTHY_SCORE, "min_cap": jobmod.HEALTHY_MIN_CAP},
+        "scored": len(health),
+        "all_scores": sorted(round(h["score"]) for h in health.values()),
+        "companies": companies, "jobs": jobs,
+    })
 
 
 def last_business_day(today: dt.date) -> dt.date:
@@ -525,12 +890,15 @@ def job_status(con) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("jobs", nargs="+", choices=["nightly", "universe", "profiles", "prices", "fundamentals",
-                                                "peers", "news", "export", "health", "status"])
+                                                "peers", "news", "snapshots", "market", "careers", "jobs", "export",
+                                                "health", "status"])
+    ap.add_argument("--budget", type=int, default=SNAPSHOT_BUDGET, help="snapshot call budget for this run")
+    ap.add_argument("--only", default="", help="comma-separated snapshot sources to refresh (default: all)")
     args = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # live progress in CI logs and redirected runs
 
     con = connect()
-    needs_api = set(args.jobs) - {"export", "health", "status"}
+    needs_api = set(args.jobs) - {"export", "health", "status", "careers", "jobs"}
     fmp = FMP(load_api_key()) if needs_api else None
     t0 = time.time()
 
@@ -546,11 +914,21 @@ def main() -> None:
             job_fundamentals(con, fmp)
             job_prices(con, fmp)
             job_news(con, fmp)
+            job_market(con, fmp)
+            job_snapshots(con, fmp, budget=args.budget)
+            job_careers(con)
+            job_jobs(con)
             job_export(con)
             ok = job_health(con)
+        elif job in ("careers", "jobs"):
+            globals()[f"job_{job}"](con)
+            ok = True
         elif job in ("export", "health", "status"):
             ok = {"export": lambda: job_export(con) or True, "health": lambda: job_health(con),
                   "status": lambda: job_status(con) or True}[job]()
+        elif job == "snapshots":
+            job_snapshots(con, fmp, budget=args.budget, only=[s for s in args.only.split(",") if s] or None)
+            ok = True
         else:
             globals()[f"job_{job}"](con, fmp)
             ok = True

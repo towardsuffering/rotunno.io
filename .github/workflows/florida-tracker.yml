@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +30,12 @@ jobs:
       - name: Restore warehouse from tracker-data branch
         run: |
           if git fetch --depth 1 origin tracker-data; then
-            git show origin/tracker-data:warehouse.duckdb > tracker/warehouse.duckdb
+            # stored gzipped to stay well under GitHub's 100 MB file limit
+            if git cat-file -e origin/tracker-data:warehouse.duckdb.gz 2>/dev/null; then
+              git show origin/tracker-data:warehouse.duckdb.gz | gunzip > tracker/warehouse.duckdb
+            else
+              git show origin/tracker-data:warehouse.duckdb > tracker/warehouse.duckdb
+            fi
             ls -lh tracker/warehouse.duckdb
             # keep yesterday's JSON in place in case tonight's run fails before export
             mkdir -p "$RUNNER_TEMP/out"
@@ -51,7 +56,8 @@ jobs:
         run: |
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
-          cp tracker/warehouse.duckdb "$out/"
+          gzip -9 -c tracker/warehouse.duckdb > "$out/warehouse.duckdb.gz"
+          ls -lh "$out/warehouse.duckdb.gz"
           cd "$out"
           git init -q -b tracker-data
           git config user.name "github-actions[bot]"
@@ -59,6 +65,13 @@ jobs:
           git add -A
           git commit -q -m "Florida tracker data $(date -u +%F)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tracker-data
+
+      - name: Rebuild the site with tonight's data
+        if: steps.ingest.outcome == 'success'
+        env:
+          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then curl -fsS -X POST -d '{}' "$HOOK" && echo "Netlify build triggered"; else echo "NETLIFY_BUILD_HOOK not set; skipping rebuild"; fi
 
       - name: Fail if ingestion or health check failed
         if: steps.ingest.outcome == 'failure'

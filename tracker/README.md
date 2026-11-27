@@ -20,9 +20,13 @@ Local output goes to `tracker/warehouse.duckdb` and `public/data/florida-tracker
 | `universe` | Every active US common stock (screener, 3 exchanges) | Sundays | 3 |
 | `profiles` | All US listings plus peers; this is how HQ state is found | Stale after 7 days | ~4,200 first run, ~600/night after |
 | `peers` | Florida companies | 7 days | ~1 per company |
-| `fundamentals` | Florida companies and their peers: ratios, key metrics, income statement, 5 fiscal years | 7 days | 3 per symbol |
+| `fundamentals` | Florida companies and their US peers: ratios, key metrics, income and cash flow statements, 5 fiscal years | 7 days | 4 per symbol |
 | `prices` | Florida companies plus SPY, daily OHLCV, 5 years, incremental from last stored date | Nightly | 1 per symbol |
 | `news` | Florida companies, last 7 days, 5 tickers per call | Nightly | ~1 per 5 companies |
+| `snapshots` | Per-company API responses: returns (nightly), TTM ratios and metrics, Piotroski and Altman scores, analyst targets and ratings, earnings (weekly), growth (every 2 weeks); Florida companies also get insider trades, rating changes, estimates, dividends, segments and headcount | Rolling, within `SNAPSHOT_BUDGET` calls a night | ~9,000 |
+| `market` | Treasury rates, sector performance, earnings and dividend calendars, market movers | Nightly | 7 |
+| `careers` | Where each healthy company posts jobs: website scan, then the Greenhouse, Lever, Ashby and SmartRecruiters public APIs by name | New companies first; misses monthly, hits quarterly | 0 (no FMP calls) |
+| `jobs` | Data, analytics and AI openings anywhere, tagged Jacksonville, Florida, remote, elsewhere in the US or abroad; from those official public job APIs only | Nightly | 0 |
 | `export` | `companies.json`, `benchmark.json`, `company/<SYMBOL>.json`, `health.json` | Nightly | 0 |
 | `health` | Last runs succeeded, prices current, coverage thresholds; nonzero exit on failure | Nightly | 0 |
 
@@ -30,7 +34,7 @@ Local output goes to `tracker/warehouse.duckdb` and `public/data/florida-tracker
 
 ## Warehouse
 
-See `schema.sql`. Loads are `INSERT OR REPLACE` on natural keys (`symbol, date`, `symbol, fiscal_year`, `symbol, url`), so any job can rerun safely. `ingest_run` logs each job's status, API calls and rows written, and the health check reads it. `fundamentals_annual.payload` keeps every field FMP returned.
+See `schema.sql`. Loads are `INSERT OR REPLACE` on natural keys (`symbol, date`, `symbol, fiscal_year`, `symbol, url`), so any job can rerun safely. `ingest_run` logs each job's status, API calls and rows written, and the health check reads it. `fundamentals_annual.payload` keeps every field FMP returned. The export adds revenue growth, FCF margin and FCF-to-net-income in one view (`metric_annual`) so company pages, peer tables and the screener use the same numbers.
 
 ## Schedule
 
@@ -38,3 +42,17 @@ See `schema.sql`. Loads are `INSERT OR REPLACE` on natural keys (`symbol, date`,
 `https://raw.githubusercontent.com/towardsuffering/rotunno.io/tracker-data/florida-tracker/companies.json`.
 
 Requires the `FMP_API_KEY` Actions secret.
+
+## Pages
+
+Live: `/jobs/`. Parked (code kept, not built): the Florida tracker and the national screener live in
+`src/pages/_florida-tracker/` and `src/pages/_screener.astro`. Astro skips files and folders that start with `_`;
+rename them without the underscore and add nav links back to restore them.
+
+
+- (parked) `/florida-tracker/`: every Florida company, filter by city and sector
+- (parked) `/florida-tracker/<symbol>/`: price vs S&P 500, scorecard against peer medians, cash flow, five years of results, peers, news
+- (parked) `/screener/`: every US listing, ranked on ~40 metrics with stacked conditions, presets, state filter and CSV
+- `/jobs/`: data, analytics and AI openings at companies on the healthy list (health score in `tracker/jobs.py`), with Plotly charts
+
+Ratio labels, formats and blog links live in `src/js/trackerMetrics.ts`.
