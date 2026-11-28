@@ -374,7 +374,7 @@ const config = {
           node("td", "text-muted-foreground hidden px-4 py-2 whitespace-nowrap sm:table-cell", dateFmt(j.p)));
         const prof = node("td", "px-4 py-2 whitespace-nowrap");
         const pl = document.createElement("a");
-        pl.href = `/jobs/${c.s.toLowerCase()}/`; pl.className = "text-primary font-medium hover:underline";
+        pl.href = `/jobs/company/?s=${encodeURIComponent(c.s)}`; pl.className = "text-primary font-medium hover:underline";
         pl.textContent = "Hiring and financials";
         pl.setAttribute("aria-label", `${c.n}: hiring process and financials`);
         prof.append(pl);

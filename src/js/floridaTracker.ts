@@ -112,18 +112,6 @@ export const loadBenchmark = () =>
   load<{ symbol: string; prices: [string, number][] }>("benchmark.json");
 export const loadCompany = (symbol: string) => load<CompanyDetail>(`company/${symbol}.json`);
 
-/** /jobs/ data: healthy companies, their openings, and a profile for each company with openings */
-export interface JobsCompany {
-  s: string; n: string; c: string | null; st: string | null; sec: string | null; ind: string | null;
-  cap: number | null; emp: number | null; score: number; pillars: Record<string, number>; pio: number | null;
-  ats: string | null; careers: string | null; jobs: number;
-  p?: { ceo: string | null; web: string | null; desc: string | null; ipo: string | null; img: string | null; ex: string | null; addr: string | null };
-  /** TTM ratios; margins, yields and payout are fractions */
-  fin?: Partial<Record<"px" | "gm" | "om" | "nm" | "cr" | "qr" | "de" | "ic" | "pe" | "ps" | "pb" | "pfcf" | "dy" | "pay" | "alt", number>>;
-}
-export interface JobsPosting { s: string; t: string; f: string; loc: string | null; w: string; u: string; p: string; new: boolean; b: string; bw: string }
-export interface JobsData { generated_at: string; rules: { score: number; min_cap: number }; companies: JobsCompany[]; jobs: JobsPosting[] }
-export const loadJobs = () => load<JobsData>("jobs.json");
 export const loadHealth = () =>
   load<{ checked_at: string; ok: boolean; checks: { check: string; ok: boolean; detail: string }[] }>(
     "health.json",

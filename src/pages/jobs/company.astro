@@ -1,0 +1,307 @@
+---
+/**
+ * One company's hiring process and financials, at /jobs/company/?s=<ticker>.
+ * Renders in the browser from the same nightly jobs.json as /jobs/, so every company in the listing has a
+ * working page without waiting for a site rebuild. netlify.toml sends /jobs/<ticker>/ here too.
+ */
+export const prerender = true;
+import { TRACKER_DATA_URL } from "@/js/floridaTracker";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const config = { dataUrl: import.meta.env.DEV ? "/data/florida-tracker/jobs.json" : `${TRACKER_DATA_URL}/jobs.json` };
+---
+
+<BaseLayout
+  title="Hiring Process and Financials"
+  description="How a financially healthy company hires, step by step, with its health score, margins, debt and valuation, and its open data and analytics roles."
+>
+  <div class="site-container pt-32 pb-24 md:pt-40">
+    <div class="mx-auto max-w-6xl">
+      <a href="/jobs/" class="text-primary text-sm hover:underline">&larr; All jobs at healthy companies</a>
+      <p id="cp-status" class="text-muted-foreground mt-6 text-sm" aria-live="polite">Loading…</p>
+
+      <div id="cp-body" class="hidden">
+        <header class="mt-4 flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <img id="cp-logo" alt="" width="56" height="56" class="hidden size-14 rounded-lg bg-white object-contain p-1" />
+            <div>
+              <h1 id="cp-name" class="h2"></h1>
+              <p id="cp-meta" class="text-muted-foreground mt-1 text-sm"></p>
+            </div>
+          </div>
+          <div id="cp-links" class="flex flex-wrap gap-2"></div>
+        </header>
+
+        <!-- front and center: hiring process and financial health -->
+        <div class="mt-8 grid gap-4 lg:grid-cols-3">
+          <section class="bg-card min-w-0 rounded-lg border p-4 md:p-6 lg:col-span-2" aria-labelledby="hp-title">
+            <h2 id="hp-title" class="h3"></h2>
+            <div id="cp-hiring"></div>
+            <div class="bg-muted mt-5 rounded-md p-4 text-sm">
+              <p id="cp-posts-title" class="font-medium"></p>
+              <p id="cp-posts" class="text-muted-foreground mt-1"></p>
+            </div>
+          </section>
+
+          <section class="bg-card min-w-0 rounded-lg border p-4 md:p-6" aria-labelledby="fh-title">
+            <h2 id="fh-title" class="h3">Financial health</h2>
+            <p class="mt-3 flex items-baseline gap-2">
+              <span id="cp-score" class="text-5xl font-semibold tabular-nums"></span>
+              <span id="cp-cutoff" class="text-muted-foreground text-sm"></span>
+            </p>
+            <p id="cp-sector" class="text-muted-foreground mt-1 text-sm"></p>
+            <ul id="cp-pillars" class="mt-4 space-y-3"></ul>
+            <dl id="cp-stats" class="mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm"></dl>
+          </section>
+        </div>
+
+        <section class="mt-10" aria-labelledby="fin-title">
+          <h2 id="fin-title" class="h3">The financials</h2>
+          <p id="cp-asof" class="text-muted-foreground mt-1 text-sm"></p>
+          <div id="cp-ratios" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
+        </section>
+
+        <section class="mt-10" aria-labelledby="op-title">
+          <h2 id="op-title" class="h3">Open data and analytics roles</h2>
+          <div class="mt-4 overflow-x-auto rounded-lg border">
+            <table class="w-full text-sm">
+              <thead class="bg-muted text-muted-foreground">
+                <tr>
+                  <th class="px-4 py-3 text-left font-medium">Role</th>
+                  <th class="hidden px-4 py-3 text-left font-medium md:table-cell">Type</th>
+                  <th class="px-4 py-3 text-left font-medium">Location</th>
+                  <th class="hidden px-4 py-3 text-left font-medium sm:table-cell">Posted</th>
+                </tr>
+              </thead>
+              <tbody id="cp-jobs"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mt-10 grid gap-6 lg:grid-cols-3" aria-labelledby="ab-title">
+          <div class="lg:col-span-2">
+            <h2 id="ab-title" class="h3">About the company</h2>
+            <p id="cp-desc" class="text-muted-foreground mt-3 text-sm leading-relaxed"></p>
+          </div>
+          <dl id="cp-about" class="bg-card grid content-start gap-3 rounded-lg border p-4 text-sm"></dl>
+        </section>
+
+        <section id="cp-sources" class="text-muted-foreground mt-10 hidden max-w-3xl text-xs"></section>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" id="cp-config" set:html={JSON.stringify(config)} />
+</BaseLayout>
+
+<script>
+  import { HIRING } from "@/data/hiringProcess";
+
+  type Co = {
+    s: string; n: string; c?: string; st?: string; sec?: string; ind?: string; cap?: number; emp?: number; score: number;
+    pillars: Record<string, number>; pio?: number; ats?: string; careers?: string; jobs: number;
+    p?: { ceo?: string; web?: string; desc?: string; ipo?: string; img?: string; ex?: string; addr?: string };
+    fin?: Record<string, number>;
+  };
+  type Job = { s: string; t: string; f: string; loc: string; w: string; u: string; p: string; b?: string; bw?: string };
+  type Data = { generated_at: string; rules: { score: number }; companies: Co[]; jobs: Job[] };
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: unknown) =>
+    String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+  const na = "n/a";
+  const pct = (v?: number) => (v == null ? na : `${(v * 100).toFixed(1)}%`);
+  const num = (v?: number, d = 1) => (v == null ? na : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const x = (v?: number, d = 1) => (v == null ? na : `${num(v, d)}x`);
+  const money = (v?: number) => {
+    if (v == null) return na;
+    if (v >= 1e12) return `$${(v / 1e12).toFixed(2)}T`;
+    if (v >= 1e9) return `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B`;
+    return `$${(v / 1e6).toFixed(0)}M`;
+  };
+  const longDate = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const shortDate = (s: string) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+  const ext = (href: string, label: string, cls: string) => `<a href="${esc(href)}" target="_blank" rel="noopener nofollow" class="${cls}">${esc(label)}</a>`;
+
+  // ticker from ?s=HAS, or from /jobs/has/ when Netlify rewrites a pretty link
+  function ticker(): string {
+    const q = new URLSearchParams(location.search).get("s");
+    if (q) return q.toUpperCase();
+    const m = location.pathname.match(/^\/jobs\/([^/]+)\/?$/);
+    return m && m[1] !== "company" ? decodeURIComponent(m[1]).toUpperCase() : "";
+  }
+
+  function render(c: Co, jobs: Job[], data: Data) {
+    const p = c.p ?? {};
+    const f = c.fin ?? {};
+    const hq = [c.c, c.st].filter(Boolean).join(", ");
+    const short = c.n.replace(/,? (Inc|Corp|Corporation|Co|Ltd|plc|Holdings)\.?$/i, "");
+    document.title = `${c.n} (${c.s}): hiring process and financial health`;
+
+    // header
+    $("cp-name").textContent = c.n;
+    $("cp-meta").textContent = [p.ex && `${p.ex}: ${c.s}`, c.ind, hq].filter(Boolean).join(" · ");
+    if (p.img) {
+      const img = $("cp-logo") as HTMLImageElement;
+      img.src = p.img;
+      img.classList.remove("hidden");
+    }
+    $("cp-links").innerHTML = [
+      c.careers && ext(c.careers, "Careers page", "bg-primary text-primary-foreground rounded-md px-4 py-2 text-sm font-medium"),
+      p.web && ext(p.web, "Company website", "bg-card rounded-md border px-4 py-2 text-sm font-medium"),
+    ].filter(Boolean).join("");
+
+    // hiring process map
+    const h = HIRING[c.s];
+    $("hp-title").textContent = `How ${short} hires`;
+    const ats = c.ats ? c.ats.charAt(0).toUpperCase() + c.ats.slice(1).replace("recruiters", "Recruiters") : "Their own careers site";
+    $("cp-hiring").innerHTML = h
+      ? `<p class="text-muted-foreground mt-1 text-sm">Typical steps from application to offer. Dashed steps apply to some roles only.</p>
+        <ol class="pm mt-5">${h.steps
+          .map(
+            (s, i) => `<li class="pm-step ${s.optional ? "pm-opt" : ""}"><span class="pm-num" aria-hidden="true">${i + 1}</span><div>
+              <p class="font-medium">${esc(s.label)}${s.optional ? ' <span class="text-muted-foreground text-xs font-normal">(some roles)</span>' : ""}</p>
+              <p class="text-muted-foreground mt-0.5 text-sm">${esc(s.detail)}</p></div></li>`,
+          )
+          .join("")}</ol>
+        <dl class="mt-5 grid gap-4 border-t pt-4 text-sm sm:grid-cols-2">
+          <div><dt class="text-muted-foreground">Typical timeline</dt><dd class="mt-0.5 font-medium">${esc(h.timeline)}</dd></div>
+          <div><dt class="text-muted-foreground">Applications go through</dt><dd class="mt-0.5 font-medium">${esc(ats)}</dd></div>
+        </dl>
+        ${h.notes.length ? `<ul class="mt-4 list-disc space-y-1 pl-5 text-sm">${h.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`
+      : `<p class="text-muted-foreground mt-2 text-sm">No research on ${esc(short)}'s interview steps yet. Applications go through ${esc(ats)}. What its postings say is below.</p>`;
+
+    // what the postings say
+    const assessed = jobs.filter((j) => j.b === "high");
+    const titled = assessed.filter((j) => (j.bw ?? "").startsWith("Engineering title"));
+    const named = assessed.filter((j) => !titled.includes(j));
+    const talk = jobs.filter((j) => j.b !== "high" && j.bw);
+    const uniq = (a: string[]) => [...new Set(a)].join("; ");
+    $("cp-posts-title").textContent = `What the ${jobs.length} current ${jobs.length === 1 ? "posting says" : "postings say"}`;
+    $("cp-posts").textContent = [
+      `${jobs.length - assessed.length} of ${jobs.length} name no coding test, take-home or technical assessment and aren't engineering titles.`,
+      named.length ? `${named.length} ${named.length === 1 ? "names" : "name"} a test step: ${uniq(named.map((j) => (j.bw ?? "").replace(/^Mentions /, "")))}.` : "",
+      titled.length ? `${titled.length} ${titled.length === 1 ? "has an engineering title" : "have engineering titles"}, where coding screens are typical.` : "",
+      talk.length ? `${talk.length} point to a conversation-led process: ${uniq(talk.map((j) => (j.bw ?? "").replace(/^Mentions /, "")))}.` : "",
+    ].filter(Boolean).join(" ");
+
+    // health
+    $("cp-score").textContent = String(c.score);
+    $("cp-cutoff").textContent = `of 100 · list cutoff ${data.rules.score}`;
+    $("cp-sector").textContent = `Each pillar is a percentile against its own sector, ${c.sec ?? na}.`;
+    $("cp-pillars").innerHTML = Object.entries(c.pillars)
+      .map(
+        ([k, v]) => `<li><div class="flex justify-between text-sm"><span>${esc(k)}</span><span class="tabular-nums">${Math.round(v)}</span></div>
+          <div class="bg-muted mt-1 h-2 rounded-full"><div class="bg-primary h-2 rounded-full" style="width:${Math.max(2, Math.min(100, v))}%"></div></div></li>`,
+      )
+      .join("");
+    const stat = (k: string, v: string) => `<div><dt class="text-muted-foreground">${k}</dt><dd class="mt-0.5 font-medium tabular-nums">${esc(v)}</dd></div>`;
+    $("cp-stats").innerHTML =
+      stat("Market value", money(c.cap)) +
+      stat("Employees", c.emp != null ? c.emp.toLocaleString("en-US") : na) +
+      stat("Share price", f.px != null ? `$${num(f.px, 2)}` : na) +
+      stat("Piotroski score", c.pio != null ? `${c.pio} of 9` : na);
+
+    // ratios
+    const groups: [string, [string, string, string][]][] = [
+      ["Profitability", [
+        ["Gross margin", pct(f.gm), "Revenue left after the direct cost of what it sells."],
+        ["Operating margin", pct(f.om), "Revenue left after running the business."],
+        ["Net margin", pct(f.nm), "Revenue left as profit after everything, taxes included."],
+      ]],
+      ["Liquidity", [
+        ["Current ratio", x(f.cr, 2), "Short-term assets for each dollar of bills due within a year. Above 1 covers them."],
+        ["Quick ratio", x(f.qr, 2), "The same test without inventory."],
+      ]],
+      ["Solvency", [
+        ["Debt to equity", x(f.de, 2), "Debt for each dollar of shareholder equity."],
+        ["Interest coverage", x(f.ic), "Operating profit for each dollar of interest owed."],
+        ["Altman Z-score", num(f.alt, 2), "Bankruptcy risk score. Above 3 is the safe zone."],
+      ]],
+      ["Valuation", [
+        ["Price to earnings", x(f.pe), "What investors pay for each dollar of profit."],
+        ["Price to free cash flow", x(f.pfcf), "What investors pay for each dollar of free cash flow."],
+        ["Dividend yield", f.dy ? pct(f.dy) : "None", "Yearly dividends as a share of the stock price."],
+      ]],
+    ];
+    $("cp-asof").textContent = `Trailing twelve months, as of ${longDate(data.generated_at)}.`;
+    $("cp-ratios").innerHTML = groups
+      .map(
+        ([name, rows]) => `<div class="bg-card min-w-0 rounded-lg border p-4"><h3 class="font-medium">${name}</h3><dl class="mt-3 space-y-3 text-sm">${rows
+          .map(
+            ([l, v, help]) => `<div><div class="flex justify-between gap-2"><dt>${l}</dt><dd class="font-medium tabular-nums">${esc(v)}</dd></div>
+              <p class="text-muted-foreground mt-0.5 text-xs">${help}</p></div>`,
+          )
+          .join("")}</dl></div>`,
+      )
+      .join("");
+
+    // openings
+    $("cp-jobs").innerHTML = jobs
+      .map(
+        (j) => `<tr class="border-t align-top"><td class="px-4 py-2">${ext(j.u, j.t, "font-medium hover:underline")}${
+          j.b === "high"
+            ? `<p class="text-muted-foreground mt-0.5 text-xs">${esc(j.bw)}</p>`
+            : `<p class="mt-0.5 text-xs text-emerald-600 dark:text-emerald-400">Easier hiring process${j.bw ? `; ${esc(j.bw.toLowerCase())}` : ""}</p>`
+        }</td>
+        <td class="text-muted-foreground hidden px-4 py-2 md:table-cell">${esc(j.f)}</td>
+        <td class="px-4 py-2">${esc(j.loc || (j.w === "remote" ? "Remote" : "Not listed"))}</td>
+        <td class="text-muted-foreground hidden px-4 py-2 whitespace-nowrap sm:table-cell">${shortDate(j.p)}</td></tr>`,
+      )
+      .join("");
+
+    // about
+    $("cp-desc").textContent = p.desc ?? "";
+    const about = (k: string, v?: string) => (v ? `<div><dt class="text-muted-foreground">${k}</dt><dd class="mt-0.5">${esc(v)}</dd></div>` : "");
+    $("cp-about").innerHTML =
+      about("CEO", p.ceo) + about("Headquarters", p.addr ?? hq) + about("Sector", [c.sec, c.ind].filter(Boolean).join(", ")) +
+      about("Public since", p.ipo ? p.ipo.slice(0, 4) : undefined);
+
+    // sources
+    if (h) {
+      const src = $("cp-sources");
+      src.innerHTML = `<h2 class="text-foreground text-sm font-medium">Where the hiring steps come from</h2>
+        <p class="mt-1">${esc(c.n)} doesn't publish a fixed interview sequence, so these steps come from candidate reports and interview guides,
+        checked ${longDate(h.checked)}. Steps differ by team and role; the recruiter for a specific posting has the final word.</p>
+        <ul class="mt-2 space-y-1">${h.sources.map((s) => `<li>${ext(s.url, s.label, "hover:underline")}</li>`).join("")}</ul>`;
+      src.classList.remove("hidden");
+    }
+  }
+
+  async function main() {
+    const cfg = JSON.parse($("cp-config").textContent!);
+    const status = $("cp-status");
+    const sym = ticker();
+    try {
+      const res = await fetch(cfg.dataUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: Data = await res.json();
+      const c = data.companies.find((co) => co.s === sym);
+      if (!c) {
+        status.innerHTML = `${esc(sym || "That company")} isn't on tonight's healthy list. <a href="/jobs/" class="text-primary hover:underline">See the companies that are</a>.`;
+        return;
+      }
+      render(c, data.jobs.filter((j) => j.s === sym), data);
+      status.classList.add("hidden");
+      $("cp-body").classList.remove("hidden");
+    } catch (e) {
+      status.textContent = `The data didn't load (${(e as Error).message}). Try again in a minute.`;
+    }
+  }
+  main();
+</script>
+
+<style is:global>
+  /* process map: numbered steps down the card, each joined to the next by a line */
+  .pm { display: grid; gap: 1rem; }
+  .pm-step { position: relative; display: grid; grid-template-columns: 2rem 1fr; gap: 0.75rem; align-items: start; }
+  .pm-step:not(:last-child)::after {
+    content: ""; position: absolute; left: calc(1rem - 1px); top: 2.25rem; bottom: -1rem;
+    border-left: 2px solid var(--color-primary, currentColor); opacity: 0.5;
+  }
+  .pm-num {
+    display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px;
+    background: var(--color-primary, #0ea5e9); color: var(--color-primary-foreground, #fff); font-size: 0.875rem; font-weight: 600;
+  }
+  .pm-opt .pm-num { background: transparent; color: inherit; border: 2px dashed var(--color-primary, #0ea5e9); }
+  .pm-opt:not(:last-child)::after { border-left-style: dashed; }
+</style>
