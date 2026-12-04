@@ -1,5 +1,33 @@
 {
-  "summary": "Analytics engineer turning fragmented tidbits into confidence. Ten years on both sides of the dashboard: inside financial and operational data teams, and on the floor in food service, retail, and home services sales. Built data pipelines and BI systems from the ground up, and now sees every day how dispatch, scheduling, and customer conversion actually work at the branch level. Looking for an analytics or AI seat where technical depth and frontline context combine into tools teams actually adopt, with outcomes you can measure.",
+  "summary": "Builder of the systems teams run on, across data, operations and AI: financial data platforms at 99% uptime with an 80% cost cut, $337,800 in field revenue in 139 days, and 30+ people trained. Works daily with AI to build tools, programs and reporting.",
+  "stats": [
+    {
+      "value": "$337,800",
+      "label": "revenue in 139 days from a funnel I measured and tuned"
+    },
+    {
+      "value": "80%",
+      "label": "data cost reduction from a rebuilt pipeline"
+    },
+    {
+      "value": "99%",
+      "label": "uptime on 200GB+ of daily financial data"
+    },
+    {
+      "value": "30+",
+      "label": "people trained across retail and sales teams"
+    }
+  ],
+  "aiProjects": [
+    {
+      "name": "rotunno.ai",
+      "detail": "a development platform that pulls projects from Git into a structured AI build environment."
+    },
+    {
+      "name": "AI built tools",
+      "detail": "an attendance tracking system with daily and weekly reports used across multiple stores, plus proposal documents and infographics."
+    }
+  ],
   "diplomas": [
     {
       "title": "M.S. Business Analytics",
@@ -14,106 +42,137 @@
       "focus": "Business strategy, P&L management, cross-functional leadership"
     }
   ],
-  "certifications": [],
+  "certifications": [
+    {
+      "title": "ARS University: 132 courses and 114 learning hours, including Management Essentials, instructional design and train the trainer coursework",
+      "year": 2026
+    }
+  ],
   "experience": [
     {
       "title": "HD Sales Associate",
-      "company": "ARS Rescue Rooter (Florida Home Air Conditioning)",
+      "company": "ARS Rescue Rooter",
       "companyImage": "./index/experience/ars/companyImage.svg",
-      "dates": "May 2026 – Present",
+      "dates": "May 2026 to Present",
       "location": "Northeast Florida",
       "responsibilities": [
-        "Operate inside a retail lead generation program, with daily exposure to the customer acquisition funnel, appointment scheduling, and the dispatch handoff that AI-driven optimization products are designed to improve.",
-        "See firsthand where scheduling friction, conversion drop-off, and dispatch sequencing create inefficiency at the branch level: the ground-truth context most teams building software for field service never have.",
-        "Consistently hit performance targets in a commission-driven environment through disciplined activity management and customer-focused engagement."
+        "Generated $337,800 in 139 days from 287 leads ($1,177 per lead and $2,619 per appointment run), tracking run rate (44.9%) and close rate (20.2%) to tune my approach.",
+        "Engage Home Depot shoppers cold, qualify their heating and cooling needs, and set in-home consultations for the advisors who run and close them.",
+        "Set 284 tune-up appointments, 147 of which ran (51.8%).",
+        "Trained 5+ associates, published 50+ daily coaching tips on approach, mindset, floor work, discipline, closing and scheduling, and designed a training and accountability program for two retail teams, presented to the General Manager.",
+        "Built an attendance tracking system at the manager's request, with clock-in and clock-out status and daily and weekly reports.",
+        "Completed 132 ARS University courses (114 learning hours, 2 badges) and was approved for the full self-led management bundle; near-perfect attendance with zero customer or store issues escalated."
       ]
     },
     {
       "title": "Retail Brand Ambassador",
       "company": "Renuity Home",
       "companyImage": "./index/experience/renuity/companyImage.svg",
-      "dates": "November 2025 – April 2026",
+      "dates": "November 2025 to April 2026",
       "location": "Northeast Florida",
       "responsibilities": [
-        "Achieved S-Tier status, the highest internal performance designation, in a multi-location home improvement sales operation.",
-        "Developed a deep understanding of homeowner decision journeys, in-home consultation conversion, and the handoffs between marketing, sales, and field delivery."
+        "Led the Jacksonville district with a 35% conversion rate and earned S Tier status, the highest internal performance designation.",
+        "Generated 100+ leads a month, converting about 30% into in-home demonstrations.",
+        "Worked in a region of 120+ brand ambassadors and represented the brand at 5 trade shows."
       ]
     },
     {
       "title": "Founder and Data Engineer",
       "company": "Root Labs",
       "companyImage": "./index/experience/0/companyImage.jpg",
-      "dates": "February 2023 – September 2025",
+      "dates": "February 2023 to September 2025",
       "location": "Nashville, TN",
       "responsibilities": [
-        "Owned product strategy and the business case end to end for a financial data pipeline platform: defined success metrics, made build-vs-buy decisions, and led a team of 4 through architecture, development, and deployment.",
-        "Designed an API ingestion pipeline that cut third-party data costs by 80%, replacing recurring vendor spend with internal data control.",
-        "Translated complex operational data problems into engineering requirements, aligned technical and non-technical stakeholders, and tracked outcomes against agreed baselines.",
-        "Organized 10+ technical meetups with 100+ attendees, growing local talent and a professional network across Nashville's data and tech community."
+        "Rebuilt API ingestion into a centralized warehouse with append based loads, cutting third party data costs 80%.",
+        "Led a team of 4 engineers and owned the roadmap, success metrics and build versus buy decisions.",
+        "Turned operational data problems into engineering requirements and tracked results against agreed baselines with technical and non-technical stakeholders.",
+        "Organized 10+ technical meetups drawing 100+ attendees across Nashville's data community."
       ]
     },
     {
-      "title": "Data Analyst",
-      "company": "AE Global Solutions Inc. (DBA Socrates Platform)",
+      "title": "Data Analyst, Global Markets",
+      "company": "AE Global Solutions (Socrates)",
       "companyImage": "./index/experience/1/companyImage.jpg",
-      "dates": "February 2018 – November 2021",
+      "dates": "February 2018 to November 2021",
       "location": "St. Petersburg, FL",
       "responsibilities": [
-        "Maintained 99% uptime across 24/7 financial data operations processing 200GB+ daily, with full responsibility for data governance, pipeline integrity, and stakeholder reporting.",
-        "Expanded data product offerings by 120% through S&P and Reuters partnerships, owning the business case and cross-functional coordination for each integration."
+        "Maintained 99% uptime on 24/7 data center operations processing 200GB+ daily for 12K+ global subscribers.",
+        "Grew data product offerings 120% through S&P and Reuters partnerships, coordinating each integration across teams.",
+        "Improved pipeline processing efficiency 30%.",
+        "Owned data governance, pipeline integrity and stakeholder reporting for the global markets data."
+      ]
+    },
+    {
+      "title": "Assistant Department Manager",
+      "company": "Kroger",
+      "companyImage": "./index/experience/kroger/companyImage.svg",
+      "dates": "2024 to 2025",
+      "location": "Nashville, TN",
+      "responsibilities": [
+        "Led prime-time front end operations for a store handling over $100K in daily transactions, covering registers, self checkout, the service desk and the lobby.",
+        "Trained 25+ associates in customer experience, lifting service quality 20%, and resolved 15 to 20 escalated customer issues a week.",
+        "Cut loss incidents 15% through strict policy adherence, item verification and monitoring of high risk areas.",
+        "Closed out lottery and accounting, reconciling five tills and securing cash drops."
+      ]
+    },
+    {
+      "title": "Shift Lead",
+      "company": "Walgreens",
+      "companyImage": "./index/experience/walgreens/companyImage.svg",
+      "dates": "2022 to 2024",
+      "location": "Nashville, TN",
+      "responsibilities": [
+        "Kept 100% accuracy on $10K+ in daily cash across 200+ store openings and closings.",
+        "Earned a state pharmacy technician license in 2022 and handled 100+ controlled substance prescriptions.",
+        "Mentored team members into promotions."
+      ]
+    },
+    {
+      "title": "Consumer Credit Card Analytics Intern",
+      "company": "Wells Fargo",
+      "companyImage": "./index/experience/wellsfargo/companyImage.svg",
+      "dates": "2016",
+      "location": "Chandler, AZ",
+      "responsibilities": [
+        "Analyzed 400,000+ monthly credit card applications in consumer lending.",
+        "Worked with Provenir risk decisioning to support credit approval analytics."
       ]
     }
   ],
   "skillGroups": [
     {
-      "category": "AI and Analytics",
+      "category": "Data",
       "items": [
-        "Machine Learning",
-        "NLP",
-        "Predictive Modeling",
-        "Pipeline Architecture",
         "SQL",
         "Python",
-        "ETL/ELT",
-        "Feature Engineering",
-        "KPI Framework Design",
-        "A/B Testing",
-        "Experiment Design"
+        "Data Pipelines",
+        "Data Governance",
+        "Funnel Analysis"
       ]
     },
     {
-      "category": "Product and Program",
+      "category": "BI and Cloud",
       "items": [
-        "Business Case Development",
-        "Roadmap Ownership",
-        "Stakeholder Alignment",
-        "Cross-functional Leadership",
-        "Vendor and Partner Management",
-        "Agile and PMO Environments"
-      ]
-    },
-    {
-      "category": "Field Operations",
-      "items": [
-        "Dispatch and Scheduling",
-        "Customer Conversion",
-        "Frontline Team Dynamics",
-        "Change Management",
-        "Adoption and Training",
-        "Branch-level P&L Awareness"
-      ]
-    },
-    {
-      "category": "Infrastructure",
-      "items": [
+        "Tableau",
+        "Power BI",
         "AWS",
         "Azure",
-        "GCP",
-        "Power BI",
-        "Tableau",
-        "Microsoft Fabric (familiarity)",
-        "High-Availability Systems",
-        "Data Governance"
+        "GCP"
+      ]
+    },
+    {
+      "category": "Training and Operations",
+      "items": [
+        "Training Design",
+        "Accountability Systems",
+        "Process Design"
+      ]
+    },
+    {
+      "category": "AI",
+      "items": [
+        "AI Built Tools",
+        "Claude Code"
       ]
     }
   ],

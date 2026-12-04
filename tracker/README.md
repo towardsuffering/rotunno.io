@@ -25,9 +25,10 @@ Local output goes to `tracker/warehouse.duckdb` and `public/data/florida-tracker
 | `news` | Florida companies, last 7 days, 5 tickers per call | Nightly | ~1 per 5 companies |
 | `snapshots` | Per-company API responses: returns (nightly), TTM ratios and metrics, Piotroski and Altman scores, analyst targets and ratings, earnings (weekly), growth (every 2 weeks); Florida companies also get insider trades, rating changes, estimates, dividends, segments and headcount | Rolling, within `SNAPSHOT_BUDGET` calls a night | ~9,000 |
 | `market` | Treasury rates, sector performance, earnings and dividend calendars, market movers | Nightly | 7 |
-| `careers` | Where each healthy company posts jobs: website scan, then the Greenhouse, Lever, Ashby and SmartRecruiters public APIs by name | New companies first; misses monthly, hits quarterly | 0 (no FMP calls) |
-| `jobs` | Data, analytics and AI openings anywhere, tagged Jacksonville, Florida, remote, elsewhere in the US or abroad; from those official public job APIs only | Nightly | 0 |
-| `export` | `companies.json`, `benchmark.json`, `company/<SYMBOL>.json`, `health.json` | Nightly | 0 |
+| `careers` | Where each US public company worth $1B+ posts jobs (healthy list first): website scan, then the Greenhouse, Lever, Ashby and SmartRecruiters public APIs by name | New companies first; misses monthly, hits quarterly | 0 (no FMP calls) |
+| `employers` | Private employers named in the Remotive, Himalayas, Jobicy and Remote OK feeds, plus a seed list of Northeast Florida and remote-first employers, checked against those job-board APIs; staffing agencies and gig platforms skipped | 300 names a night; misses retried after 60 days | 0 |
+| `jobs` | Analyst and BI, and enablement and training openings from every board found (Greenhouse, Lever, Ashby, SmartRecruiters, and Workday read slowly, half the Workday boards each night), tagged Jacksonville, Florida, remote, US or abroad, with level and stated annual pay in USD | Nightly | 0 |
+| `export` | `companies.json`, `benchmark.json`, `company/<SYMBOL>.json`, `health.json`, `jobs.json`, and `jobs-co/<SYMBOL>.json` (each healthy company's ratios against its industry and its 8 largest competitors) | Nightly | 0 |
 | `health` | Last runs succeeded, prices current, coverage thresholds; nonzero exit on failure | Nightly | 0 |
 
 `profile-bulk` is not on Starter, so the Florida list comes from one profile call per US listing. The client holds itself to 280 calls a minute.
@@ -53,6 +54,7 @@ rename them without the underscore and add nav links back to restore them.
 - (parked) `/florida-tracker/`: every Florida company, filter by city and sector
 - (parked) `/florida-tracker/<symbol>/`: price vs S&P 500, scorecard against peer medians, cash flow, five years of results, peers, news
 - (parked) `/screener/`: every US listing, ranked on ~40 metrics with stacked conditions, presets, state filter and CSV
-- `/jobs/`: data, analytics and AI openings at companies on the healthy list (health score in `tracker/jobs.py`), with Plotly charts
+- `/jobs/`: analyst and enablement openings straight from employers' boards, ranked by location, freshness, pay and the company's standing against its industry, with save, applied and hide marks kept in the browser
+- `/jobs/company/?s=<symbol or @board>`: one employer's openings; for public companies, every ratio against its industry and its largest competitors side by side
 
 Ratio labels, formats and blog links live in `src/js/trackerMetrics.ts`.

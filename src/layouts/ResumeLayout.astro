@@ -24,7 +24,7 @@ interface Props {
 }
 
 const { title, description, resume } = Astro.props as Props;
-const { summary, diplomas, experience, skillGroups, hardSkills, softSkills, certifications, languages, tools } =
+const { summary, stats, aiProjects, diplomas, experience, skillGroups, hardSkills, softSkills, certifications, languages, tools } =
   resume.data;
 
 const currLocale = getLocaleFromUrl(Astro.url);
@@ -58,8 +58,37 @@ const t = useTranslations(currLocale);
         )
       }
 
+      {
+        stats?.length ? (
+          <dl class="-mt-6 mb-16 grid grid-cols-2 gap-4 md:grid-cols-4">
+            {stats.map((st) => (
+              <div class="dark:bg-base-900 rounded-lg border bg-white p-4 text-center">
+                <dt class="sr-only">{st.label}</dt>
+                <dd class="text-primary-accent text-2xl font-semibold tabular-nums">{st.value}</dd>
+                <dd class="text-muted-foreground mt-1 text-sm leading-snug">{st.label}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null
+      }
+
       <!-- Resume Sections -->
       <div class="space-y-16 pb-10">
+        {
+          aiProjects?.length ? (
+            <section class="space-y-4">
+              <h2 class="h3">AI Projects</h2>
+              <ul class="space-y-3">
+                {aiProjects.map((pr) => (
+                  <li class="dark:bg-base-900 rounded-lg border bg-white p-4">
+                    <span class="font-semibold">{pr.name}:</span> <span class="opacity-70">{pr.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null
+        }
+
         <Experience {experience} />
 
         {skillGroups?.length ? <SkillGroups groups={skillGroups} /> : <HardSkills {hardSkills} />}

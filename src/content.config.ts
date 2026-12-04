@@ -128,6 +128,9 @@ const resumeCollection = defineCollection({
   schema: ({ image }) =>
     z.object({
       summary: z.string().optional(),
+      // headline figures shown as tiles under the summary
+      stats: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+      aiProjects: z.array(z.object({ name: z.string(), detail: z.string() })).optional(),
       diplomas: z.array(
         z.object({
           title: z.string(),
@@ -146,7 +149,7 @@ const resumeCollection = defineCollection({
         z.object({
           title: z.string(),
           company: z.string(),
-          companyImage: image(),
+          companyImage: image().optional(),
           dates: z.string(),
           location: z.string(),
           responsibilities: z.array(z.string()),

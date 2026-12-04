@@ -1,10 +1,12 @@
 """Job screener: financial health score, careers discovery and job pulls.
 
 Health score: for every US company, five pillars scored as percentiles within its sector, then averaged.
-Careers: for the healthiest companies, find the hiring system from the company website, or by checking the
-public job-board APIs that Greenhouse, Lever, Ashby and SmartRecruiters publish for exactly this purpose.
-Jobs: pull openings only from those official public APIs. Workday, iCIMS and other systems get a link to the
-company's own job search instead; nothing is scraped.
+Careers: for US public companies (healthiest first), find the hiring system from the company website, or by checking
+the public job-board APIs that Greenhouse, Lever, Ashby and SmartRecruiters publish for exactly this purpose.
+Employers: private companies named in public remote-job feeds (Remotive, Himalayas, Jobicy, Remote OK) are checked
+against those same job-board APIs; the feeds only supply names, and every listed opening comes from the employer's own board.
+Jobs: pull openings from those boards, and from Workday careers sites through the same JSON search the site itself uses,
+paced slowly. iCIMS, Oracle and other systems get a link to the company's own job search instead.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ import datetime as dt
 import html
 import json
 import re
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
@@ -209,13 +212,42 @@ def discover(symbol: str, name: str, website: str | None):
 
 # ----------------------------------------------------------------------------- job pulls (official public APIs only)
 
+# the roles this search is for: analyst and BI work, and enablement, training and program coordination
 FAMILIES = [
-    ("AI", re.compile(r"\b(ai|a\.i\.|artificial intelligence|llm|genai|generative|nlp|computer vision|prompt engineer)\b", re.I)),
-    ("Data science and ML", re.compile(r"data scien|machine learning|\bml\b|mlops|statistician|quantitative (analyst|researcher)|applied scientist|research scientist", re.I)),
-    ("Data engineering", re.compile(r"data engineer|analytics engineer|\betl\b|data platform|data architect|data warehouse|database (engineer|developer|administrator)|big data|data infrastructure|data ops|dataops", re.I)),
-    ("Analytics and BI", re.compile(r"data analyst|analytics|business intelligence|\bbi\b|insights analyst|reporting analyst|data visuali[sz]ation|tableau|power bi|data governance|data quality|data steward", re.I)),
+    ("Enablement and training", re.compile(
+        r"enablement|\btrainer\b|training (specialist|manager|coordinator|lead|consultant|facilitator|developer|partner|analyst|program)|"
+        r"\bsales training\b|learning (and|&) development|\bl&d\b|\blearning (specialist|manager|consultant|partner|experience|program)|"
+        r"instructional design|curriculum|onboarding (specialist|manager|coordinator|lead|program)|program coordinator|"
+        r"readiness|\bfacilitator\b|sales coach|performance coach|\bcoach\b.*\b(sales|team|agent)", re.I)),
+    ("Analyst and BI", re.compile(
+        r"(data|business|bi|reporting|insights?|operations|ops|revenue|sales|marketing|product|pricing|strategy|performance|"
+        r"commercial|customer|workforce|planning|growth|people|hr|program|process|quality|systems) analyst|"
+        r"\banalyst\b.*\b(data|analytics|reporting|insights|operations)\b|business intelligence|\bbi (manager|lead|specialist)|"
+        r"analytics (manager|lead|specialist|consultant|analyst|associate|partner|coordinator)|"
+        r"(revenue|sales|business|marketing|go[- ]to[- ]market|gtm) operations (specialist|manager|lead|associate|coordinator|analyst)|"
+        r"\b(rev ?ops|sales ?ops)\b|reporting (specialist|manager|lead)|insights (manager|lead|specialist)|data quality|"
+        r"data visuali[sz]ation|tableau|power bi|\b(director|manager)\b.*\banalytics\b", re.I)),
 ]
-EXCLUDE = re.compile(r"\b(sales|account executive|account manager|recruit|talent acquisition|intern|internship|co-op|attorney|counsel|nurse|driver|technician)\b", re.I)
+# out of scope: engineering and science titles, clinical and trades work, internships, executive and agency roles
+EXCLUDE = re.compile(r"engineer|developer|scientist|architect|\bintern\b|internship|co-op|apprentice|attorney|counsel|paralegal|"
+                     r"nurse|\brn\b|clinical|physician|pharmac|therap|medical|teacher|tutor|driver|technician|mechanic|warehouse|"
+                     r"\bvp\b|vice president|chief|\bhead of\b|\bsvp\b|\bevp\b|security|cyber|\bsoc\b|threat|fraud investigator|"
+                     r"credit analyst|quantitative|\bquant\b|underwrit|actuar|investment banking|equity research|trader|lifeguard|fitness|personal trainer|"
+                     r"athletic|dog trainer|animal|flight|pilot|aviation|safety trainer|cdl|forklift", re.I)
+LEVELS = [
+    ("Manager", re.compile(r"\b(director|manager|mgr)\b", re.I)),
+    ("Senior or lead", re.compile(r"\b(senior|sr\.?|lead|principal|staff|iii|iv)\b", re.I)),
+    ("Entry", re.compile(r"\b(junior|jr\.?|associate|entry|assistant|coordinator|i)\b", re.I)),
+]
+
+
+def level_of(title: str) -> str:
+    for name, pat in LEVELS:
+        if pat.search(title or ""):
+            return name
+    return "Mid"
+
+
 JAX = re.compile(r"jacksonville|st\.? augustine|saint augustine|ponte vedra|orange park|fleming island|fernandina|nocatee|st\.? johns|atlantic beach|neptune beach|yulee|green cove", re.I)
 REMOTE = re.compile(r"remote|anywhere|virtual|work from home|distributed|home[- ]based", re.I)
 ABROAD = re.compile(r"canada|ontario|british columbia|quebec|alberta|toronto|vancouver|montreal|ottawa|calgary|"
@@ -335,34 +367,39 @@ def description_text(ats: str, board: str, job: dict) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
 
 
-# ----------------------------------------------------------------------------- barrier to entry
+# ----------------------------------------------------------------------------- pay
 
-# titles that are almost always gated by a coding screen
-CODE_TITLE = re.compile(r"engineer|developer|programmer|scientist|architect|researcher|\bsde\b|\bml\b|machine learning|"
-                        r"\bmle\b|devops|\bsre\b", re.I)
-# hiring steps of that nature, named in the posting
-ASSESS = re.compile(r"hackerrank|codesignal|codility|leetcode|coderpad|\bkarat\b|hirevue|testgorilla|take[- ]home|"
-                    r"coding (challenge|test|assessment|exercise|interview|round|screen)|live[- ]coding|whiteboard|"
-                    r"pair[- ]programming|online assessment|technical (assessment|screen|screening|exercise|challenge|"
-                    r"interview|test)|system design (interview|round)|(skills?|aptitude|cognitive) (assessment|test)", re.I)
-# signs of a conversation-led process
-PERSONAL = re.compile(r"(conversation|chat|call|meet) with (the |our )?hiring manager|meet the team|get to know (you|each other)|"
-                      r"informal (chat|conversation|interview)|coffee chat|no (coding|technical) (test|assessment|exercise)|"
-                      r"we read every application|personally review", re.I)
+# "$150,000 - $200,000", "$150K to $200K", "$150k–$200k"; annual figures only (hourly ranges fall under the floor)
+_AMT = r"\$\s?(\d{2,3}(?:,\d{3})+(?:\.\d{2})?|\d{2,3}(?:\.\d)?\s?[kK])"
+PAY_RANGE = re.compile(_AMT + r"\s*(?:USD)?\s*(?:-|\u2013|\u2014|to)\s*" + _AMT.replace("\\$\\s?", "\\$?\\s?"))
 
 
-def barrier_of(title: str, text: str) -> tuple[str, str]:
-    """('low' | 'high', short reason). Low means no coding test is named or implied by the title; its reason is
-    empty unless the posting signals a conversation-led process."""
-    m = ASSESS.search(text or "")
-    if m:
-        return "high", f"Mentions {m.group(0).lower()}"
-    if CODE_TITLE.search(title or ""):
-        return "high", "Engineering title, coding screens are typical"
-    p = PERSONAL.search(text or "")
-    if p:
-        return "low", f"Mentions {p.group(0).lower()}"
-    return "low", ""
+def _amount(s: str) -> float:
+    s = s.replace(",", "").strip()
+    return float(s[:-1]) * 1000 if s[-1] in "kK" else float(s)
+
+
+def pay_of(ats: str, job: dict, text: str) -> tuple[int | None, int | None]:
+    """Annual base pay in USD as (low, high), from the board's pay fields first, then the posting text."""
+    raw = job.get("_raw") or {}
+    if ats == "ashby":
+        for c in (raw.get("compensation") or {}).get("summaryComponents") or []:
+            if c.get("compensationType") == "Salary" and c.get("currencyCode") == "USD" and c.get("interval") == "1 YEAR" and c.get("minValue"):
+                return int(c["minValue"]), int(c.get("maxValue") or c["minValue"])
+    if ats == "lever":
+        sr = raw.get("salaryRange") or {}
+        if (sr.get("currency") or "").upper() == "USD" and sr.get("interval") == "per-year-salary" and sr.get("min"):
+            return int(sr["min"]), int(sr.get("max") or sr["min"])
+    lows, highs = [], []
+    for m in PAY_RANGE.finditer(text or ""):
+        lo, hi = _amount(m.group(1)), _amount(m.group(2))
+        if 30_000 <= lo <= hi <= 1_500_000:
+            lows.append(lo)
+            highs.append(hi)
+        if len(lows) >= 6:
+            break
+    # postings that list a range per pay zone: report the full span
+    return (int(min(lows)), int(max(highs))) if lows else (None, None)
 
 
 def _norm_date(v):
@@ -418,12 +455,186 @@ def fetch_jobs(ats: str, board: str) -> list[dict]:
     return out
 
 
+# ----------------------------------------------------------------------------- Workday
+
+# Workday careers sites search through a JSON endpoint; it throttles hard, so each cluster is read one request at a
+# time with a pause, a few searches per company, and a cluster that keeps refusing is left for the next night
+WD_QUERIES = ["analyst", "enablement", "training", "analytics"]
+WD_GAP = 3.0
+WD_DETAILS = 8  # detail reads per board, newest postings first
+WD_HDR = {**UA, "Content-Type": "application/json", "Accept": "application/json"}
+
+
+def _wd_date(posted: str, today: dt.date) -> str | None:
+    t = (posted or "").lower()
+    if "today" in t:
+        return today.isoformat()
+    if "yesterday" in t:
+        return (today - dt.timedelta(days=1)).isoformat()
+    m = re.search(r"(\d+)\+? days? ago", t)
+    return (today - dt.timedelta(days=int(m.group(1)))).isoformat() if m else None
+
+
+def fetch_workday_cluster(boards: list[tuple[str, str]], gap: float = WD_GAP) -> tuple[list[dict], int]:
+    """boards: (symbol, 'host/tenant/site') on one Workday cluster. Returns postings whose titles match, and boards read."""
+    out, ok, refused = [], 0, 0
+    today = dt.date.today()
+    for sym, board in boards:
+        if refused >= 3:
+            break
+        host, tenant, site = board.split("/", 2)
+        api = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
+        seen, answered = set(), False
+        for q in WD_QUERIES:
+            for offset in (0, 20):
+                time.sleep(gap)
+                try:
+                    r = requests.post(api, json={"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": q},
+                                      headers=WD_HDR, timeout=20)
+                except requests.RequestException:
+                    break
+                if r.status_code == 429:
+                    refused += 1
+                    time.sleep(30)
+                    break
+                if not r.ok:
+                    break
+                answered, refused = True, 0
+                posts = r.json().get("jobPostings") or []
+                for j in posts:
+                    path = j.get("externalPath") or ""
+                    if not path or path in seen or not family_of(j.get("title", "")):
+                        continue
+                    seen.add(path)
+                    loc = j.get("locationsText") or ""
+                    remote = "remote" in (j.get("remoteType") or "").lower()
+                    out.append({"symbol": sym, "ats": "workday", "board": board, "job_id": path, "title": j["title"],
+                                "location": "" if re.match(r"\d+ locations", loc, re.I) else loc, "remote": remote,
+                                "country": None, "url": f"https://{host}/{site}{path}", "posted_at": _wd_date(j.get("postedOn"), today)})
+                if len(posts) < 20 or offset + 20 >= (r.json().get("total") or 0):
+                    break
+        ok += answered
+    # each match's own page: every location, the country, the posting date and the text (for a stated pay range)
+    per_board: dict[str, int] = defaultdict(int)
+    for j in sorted(out, key=lambda j: j["posted_at"] or "", reverse=True):
+        if per_board[j["board"]] >= WD_DETAILS:
+            continue
+        per_board[j["board"]] += 1
+        if refused >= 3:
+            break
+        host, tenant, site = j["board"].split("/", 2)
+        time.sleep(gap)
+        try:
+            r = requests.get(f"https://{host}/wday/cxs/{tenant}/{site}{j['job_id']}", headers=WD_HDR, timeout=20)
+        except requests.RequestException:
+            continue
+        if r.status_code == 429:
+            refused += 1
+            time.sleep(30)
+            continue
+        info = (r.json() if r.ok else {}).get("jobPostingInfo") or {}
+        locs = [info.get("location") or "", *(info.get("additionalLocations") or [])]
+        if any(locs):
+            j["location"] = "; ".join(l for l in locs if l)
+        j["country"] = (info.get("country") or {}).get("descriptor")
+        j["remote"] = j["remote"] or "remote" in (info.get("remoteType") or "").lower()
+        j["posted_at"] = info.get("startDate") or j["posted_at"]
+        j["_desc"] = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(info.get("jobDescription") or "")))
+    return out, ok
+
+
+# ----------------------------------------------------------------------------- employers from public job feeds
+
+# staffing agencies, gig platforms and job reposters: not the employer, so not a credible source of an opening
+NOT_EMPLOYER = re.compile(r"staffing|recruit|talent|\bhire\b|hiring|jobgether|mercor|outlier|turing|crossover|toptal|braintrust|"
+                          r"remotasks|allegis|appen\b|telus|dataannotation|alignerr|lensa|dice\b|jobot|robert half|teksystems|insight global|"
+                          r"randstad|adecco|kforce|aerotek|manpower|kelly services|hays\b|apex systems|cybercoders|motion recruitment|"
+                          r"virtual vocations|flexjobs|clickjobs|jooble|upwork|fiverr|freelance", re.I)
+FEEDS = {
+    "remotive": "https://remotive.com/api/remote-jobs",
+    "jobicy": "https://jobicy.com/api/v2/remote-jobs?count=100&geo=usa",
+    "remoteok": "https://remoteok.com/api",
+    "himalayas": "https://himalayas.app/jobs/api?limit=20&offset={offset}",
+}
+# Northeast Florida and remote-first employers worth checking by name every month, whether or not a feed names them
+SEED = ["Availity", "Fanatics", "Crowley", "Florida Blue", "GuideWell", "VyStar", "Web.com", "Newfold Digital", "Redwire",
+        "Haskell", "Black Knight", "Medical Properties", "Southeastern Grocers", "Brightway Insurance", "Feature Films for Families",
+        "Rethink First", "Treace Medical", "Hightower", "Paysafe", "Mayo Clinic", "Baptist Health", "Jacksonville Jaguars",
+        "Gate Petroleum", "Acosta", "Swisher", "Stellar", "Suddath", "Firehouse Subs", "Florida East Coast Railway", "Landstar",
+        "GitLab", "Zapier", "Automattic", "Doist", "Buffer", "Help Scout", "Gusto", "Deel", "Remote", "Oyster", "Toggl",
+        "Canonical", "Elastic", "HashiCorp", "Sourcegraph", "Wikimedia", "Mozilla", "Duolingo", "Coursera", "Udemy", "Grammarly",
+        "Calendly", "Loom", "Miro", "Notion", "Airtable", "Webflow", "Hotjar", "Kajabi", "Teachable", "Thinkific", "Docebo",
+        "Articulate", "Highspot", "Seismic", "Mindtickle", "Gong", "Outreach", "Salesloft", "Lessonly", "WorkRamp", "Absorb",
+        "360Learning", "Guru", "Spekit", "Showpad", "Allego", "Brainshark", "Clari", "Chili Piper", "Clay", "Apollo"]
+
+
+FEED_LOGOS: dict[str, str] = {}  # employer name -> logo URL, filled by feed_employers
+
+
+def feed_employers() -> dict[str, str]:
+    """Company names in the public remote-job feeds, with the feed that named them. One or a few calls per feed.
+    Logos the feeds publish land in FEED_LOGOS."""
+    names: dict[str, str] = {}
+
+    def add(name, src, logo=None):
+        name = re.sub(r"\s+", " ", str(name or "")).strip()
+        if 2 < len(name) < 60 and not NOT_EMPLOYER.search(name):
+            names.setdefault(name, src)
+            if isinstance(logo, str) and logo.startswith("https://"):
+                FEED_LOGOS.setdefault(name, logo)
+
+    r = _get(FEEDS["remotive"])
+    for j in (r.json().get("jobs", []) if r is not None and r.ok else []):
+        add(j.get("company_name"), "Remotive", j.get("company_logo"))
+    r = _get(FEEDS["jobicy"])
+    for j in (r.json().get("jobs", []) if r is not None and r.ok else []):
+        add(j.get("companyName"), "Jobicy", j.get("companyLogo"))
+    r = _get(FEEDS["remoteok"])
+    for j in (r.json() if r is not None and r.ok and isinstance(r.json(), list) else []):
+        if isinstance(j, dict):
+            add(j.get("company"), "Remote OK", j.get("company_logo") or j.get("logo"))
+    for offset in range(0, 400, 20):
+        r = _get(FEEDS["himalayas"].format(offset=offset))
+        jobs = r.json().get("jobs", []) if r is not None and r.ok else []
+        for j in jobs:
+            add(j.get("companyName"), "Himalayas", j.get("companyLogo"))
+        if not jobs:
+            break
+        time.sleep(1)
+    for n in SEED:
+        names.setdefault(n, "Seed list")
+    return names
+
+
+def norm_name(name: str) -> str:
+    """Company name without punctuation or legal suffixes, for matching a feed's name to a listed company."""
+    n = re.sub(r"[^a-z0-9 ]", " ", (name or "").lower())
+    n = re.sub(r"\b(inc|incorporated|corp|corporation|co|company|holdings|group|ltd|limited|plc|llc|lp|sa|nv|ag|the|class [a-z])\b", " ", n)
+    return re.sub(r"\s+", " ", n).strip()
+
+
+def find_board(name: str):
+    """(ats, board, url) on a public job-board API under this employer's name, or None."""
+    for slug in _slugs(name, None, re.sub(r"[^a-z0-9]", "", name.lower())):
+        found = _api_board(slug)
+        if found:
+            return found
+    return None
+
+
 PULLABLE = {"greenhouse", "lever", "ashby", "smartrecruiters"}
 
 
 def pull_all(boards: list[tuple[str, str, str]], workers: int = 6) -> tuple[list[dict], int]:
-    """boards: (symbol, ats, board). Returns matching postings and how many boards answered."""
+    """boards: (key, ats, board). Returns matching postings and how many boards answered."""
     matches, ok = [], 0
+    api_boards = [b for b in boards if b[1] in PULLABLE]
+    wd = defaultdict(list)
+    # half the Workday boards each night: postings stay listed for two days, so every board is fresh in the export
+    parity = dt.date.today().toordinal() % 2
+    for key, ats, board in boards:
+        if ats == "workday" and sum(map(ord, board)) % 2 == parity:
+            wd[board.split("/")[0].split(".", 1)[1]].append((key, board))  # cluster, e.g. wd5.myworkdayjobs.com
 
     def one(b):
         sym, ats, board = b
@@ -433,7 +644,7 @@ def pull_all(boards: list[tuple[str, str, str]], workers: int = 6) -> tuple[list
             return sym, ats, board, None
 
     with ThreadPoolExecutor(workers) as pool:
-        for sym, ats, board, jobs in pool.map(one, boards):
+        for sym, ats, board, jobs in pool.map(one, api_boards):
             if jobs is None:
                 continue
             ok += 1
@@ -444,12 +655,22 @@ def pull_all(boards: list[tuple[str, str, str]], workers: int = 6) -> tuple[list
                     matches.append({**j, "symbol": sym, "ats": ats, "board": board, "family": fam, "_raw": raw,
                                     "where_tag": where_of(j["location"], j["remote"], j.get("country"))})
 
-    # posting text for every match: barrier check, and the USD check below
+    # Workday: clusters in parallel, each read slowly
+    if wd:
+        with ThreadPoolExecutor(min(8, len(wd))) as pool:
+            for posts, n in pool.map(fetch_workday_cluster, wd.values()):
+                ok += n
+                for j in posts:
+                    matches.append({**j, "family": family_of(j["title"]), "_raw": None,
+                                    "where_tag": where_of(j["location"], j["remote"], j.get("country"))})
+        print(f"    workday: {sum(len(v) for v in wd.values())} boards on {len(wd)} clusters")
+
+    # posting text for every match: pay range, and the USD check below
     with ThreadPoolExecutor(workers) as pool:
-        descs = list(pool.map(lambda m: description_text(m["ats"], m["board"], m), matches))
+        descs = list(pool.map(lambda m: m.get("_desc") or description_text(m["ats"], m["board"], m), matches))
     for m, d in zip(matches, descs):
         m["_desc"] = d
-        m["barrier"], m["barrier_why"] = barrier_of(m["title"], d)
+        m["pay_min"], m["pay_max"] = pay_of(m["ats"], m, d)
 
     # roles outside the US stay only when they are remote and pay in US dollars
     abroad = [m for m in matches if m["where_tag"] == "international"]
@@ -460,6 +681,7 @@ def pull_all(boards: list[tuple[str, str, str]], workers: int = 6) -> tuple[list
     print(f"    outside the US: {len(abroad)}, remote: {len(candidates)}, remote and paid in USD: {len(keep)}")
     matches = [m for m in matches if m["where_tag"] != "international" or id(m) in keep]
     for m in matches:
+        m["level"] = level_of(m["title"])
         m.pop("_raw", None)
         m.pop("_desc", None)
         m.pop("board", None)

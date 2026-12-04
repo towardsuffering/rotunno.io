@@ -183,6 +183,13 @@ CREATE TABLE IF NOT EXISTS job_posting (
     last_seen   DATE NOT NULL,
     PRIMARY KEY (symbol, job_id)
 );
--- barrier to entry: low = no coding test named in the posting or implied by the title
-ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS barrier VARCHAR;
-ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS barrier_why VARCHAR;
+-- the hiring-process read was retired; pay is annual base in USD when the posting states it
+ALTER TABLE job_posting DROP COLUMN IF EXISTS barrier;
+ALTER TABLE job_posting DROP COLUMN IF EXISTS barrier_why;
+ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS pay_min INTEGER;
+ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS pay_max INTEGER;
+ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS level VARCHAR;  -- Entry | Mid | Senior or lead | Manager
+-- private employers share the careers table under a key of '@' + board name, with their name and the feed that named them
+ALTER TABLE careers ADD COLUMN IF NOT EXISTS name VARCHAR;
+ALTER TABLE careers ADD COLUMN IF NOT EXISTS source VARCHAR;
+ALTER TABLE careers ADD COLUMN IF NOT EXISTS logo VARCHAR;  -- logo URL a job feed publishes for a private employer
