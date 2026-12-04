@@ -160,36 +160,15 @@ CREATE TABLE IF NOT EXISTS market_snapshot (
     PRIMARY KEY (source, as_of)
 );
 
--- v4: job screener. Where each healthy company posts jobs, and the matching openings.
-CREATE TABLE IF NOT EXISTS careers (
-    symbol         VARCHAR PRIMARY KEY,
-    ats            VARCHAR,          -- greenhouse | lever | ashby | smartrecruiters | workday | icims | oracle | none
-    board          VARCHAR,          -- board token, or host/tenant/site for workday
-    url            VARCHAR,          -- where a person should go to see openings
-    discovered_at  TIMESTAMP NOT NULL
-);
+-- v5: the job screener was retired; its tables go
+DROP TABLE IF EXISTS job_posting;
+DROP TABLE IF EXISTS careers;
 
-CREATE TABLE IF NOT EXISTS job_posting (
-    symbol      VARCHAR NOT NULL,
-    job_id      VARCHAR NOT NULL,
-    ats         VARCHAR,
-    title       VARCHAR,
-    family      VARCHAR,             -- data engineering | analytics | data science and ML | AI
-    location    VARCHAR,
-    where_tag   VARCHAR,             -- jacksonville | florida | remote | us | international
-    url         VARCHAR,
-    posted_at   DATE,
-    first_seen  DATE NOT NULL,
-    last_seen   DATE NOT NULL,
-    PRIMARY KEY (symbol, job_id)
+-- v6: Where to work. Federal labor series by industry group, from FRED's public CSVs.
+CREATE TABLE IF NOT EXISTS labor_series (
+    series      VARCHAR NOT NULL,    -- stored name, e.g. construction.us_jobs
+    fred_id     VARCHAR,
+    date        DATE NOT NULL,
+    value       DOUBLE,
+    PRIMARY KEY (series, date)
 );
--- the hiring-process read was retired; pay is annual base in USD when the posting states it
-ALTER TABLE job_posting DROP COLUMN IF EXISTS barrier;
-ALTER TABLE job_posting DROP COLUMN IF EXISTS barrier_why;
-ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS pay_min INTEGER;
-ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS pay_max INTEGER;
-ALTER TABLE job_posting ADD COLUMN IF NOT EXISTS level VARCHAR;  -- Entry | Mid | Senior or lead | Manager
--- private employers share the careers table under a key of '@' + board name, with their name and the feed that named them
-ALTER TABLE careers ADD COLUMN IF NOT EXISTS name VARCHAR;
-ALTER TABLE careers ADD COLUMN IF NOT EXISTS source VARCHAR;
-ALTER TABLE careers ADD COLUMN IF NOT EXISTS logo VARCHAR;  -- logo URL a job feed publishes for a private employer

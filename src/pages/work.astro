@@ -1,0 +1,1098 @@
+---
+export const prerender = true;
+import { TRACKER_DATA_URL } from "@/js/floridaTracker";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const config = {
+  dataUrl: import.meta.env.DEV ? "/data/florida-tracker/work.json" : `${TRACKER_DATA_URL}/work.json`,
+};
+---
+
+<BaseLayout
+  title="Where to Work: Jobs, Openings, Pay and Company Growth by Industry"
+  description="An interactive story of where US jobs are growing, where employers are still hiring, where pay beats inflation and where public companies are adding staff, from federal labor data and company filings."
+>
+  <div class="site-container pt-32 pb-24 md:pt-40">
+    <div id="wk" class="wk mx-auto max-w-6xl" data-config={JSON.stringify(config)}>
+      <p class="text-primary text-sm font-semibold tracking-wide uppercase">Refreshed nightly</p>
+      <h1 class="h1 mt-2">Where to work</h1>
+      <p class="description mt-4 max-w-3xl">
+        Which industries are adding jobs, still posting openings, raising pay faster than prices and growing at the
+        company level. Federal labor data sits beside the filings of 2,500 public companies, so each industry is read
+        from both sides: the workforce and the employers.
+      </p>
+
+      <div id="wk-tiles" class="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4"></div>
+      <p id="wk-asof" class="text-muted-foreground mt-3 text-xs"></p>
+
+      <!-- controls -->
+      <div class="bg-card mt-8 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-lg border p-4">
+        <label class="block min-w-56">
+          <span class="text-muted-foreground mb-1 block text-xs font-semibold tracking-wide uppercase">Highlight an industry</span>
+          <select id="wk-sel" class="bg-background text-foreground w-full rounded-md border px-3 py-2 text-sm"><option value="">None</option></select>
+        </label>
+        <p class="text-muted-foreground max-w-md text-xs">
+          Click any bar, dot or row to highlight that industry across every chart.
+        </p>
+      </div>
+
+      <!-- story points -->
+      <nav id="wk-points" class="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-6" aria-label="Story points"></nav>
+
+      <section class="bg-card mt-4 rounded-lg border p-5 md:p-6" aria-live="polite">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="max-w-3xl">
+            <p id="wk-kicker" class="text-primary text-xs font-semibold tracking-wide uppercase"></p>
+            <h2 id="wk-head" class="mt-1 text-xl font-semibold md:text-2xl"></h2>
+            <p id="wk-note" class="text-muted-foreground mt-2 text-sm"></p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="wk-prev" class="wk-chip disabled:opacity-40">Back</button>
+            <button type="button" id="wk-next" class="wk-chip" aria-pressed="true">Next</button>
+          </div>
+        </div>
+        <div id="wk-opts" class="mt-4 flex flex-wrap gap-2"></div>
+        <div id="wk-body" class="mt-4"></div>
+      </section>
+
+      <section id="wk-deep" class="bg-card mt-4 rounded-lg border p-5 md:p-6" hidden></section>
+
+      <section class="mt-12 max-w-3xl text-sm">
+        <h2 class="text-xl font-semibold">Sources and method</h2>
+        <p class="text-muted-foreground mt-3">
+          <strong class="text-foreground">Jobs, openings and pay.</strong> US Bureau of Labor Statistics, read from the
+          Federal Reserve Bank of St. Louis (FRED): payroll employment by industry (Current Employment Statistics), job openings, hires and quits rates
+          (JOLTS), and average hourly
+          earnings of all private employees. Job changes compare the latest month with the same month a year earlier.
+          Openings, hires and quits are 12-month averages, which smooths the seasonal swings and lets the few
+          industries published without seasonal adjustment sit beside the rest. Pay after inflation is the yearly
+          change in average hourly earnings minus the yearly change in the Consumer Price Index.
+        </p>
+        <p class="text-muted-foreground mt-3">
+          <strong class="text-foreground">Companies.</strong> Financial Modeling Prep: every NYSE, NASDAQ and AMEX
+          company worth $300 million or more, placed in one of the eleven federal industry groups by its main line of
+          business (a drug maker counts as manufacturing, a health insurer as financial activities). Revenue growth is
+          the latest fiscal year, operating margin is the trailing twelve months, and headcount change compares the
+          employee counts in the two latest annual reports. Figures are medians, so one giant company can't tilt an
+          industry.
+        </p>
+        <p class="text-muted-foreground mt-3">
+          <strong class="text-foreground">Scorecard.</strong> Each measure is ranked across industries from 0 (lowest)
+          to 100 (highest), and the score is the weighted average of those ranks. A measure an industry lacks, such as
+          company results for government, is left out of its average. This page describes the job market; it isn't
+          career or financial advice.
+        </p>
+      </section>
+    </div>
+  </div>
+  <div id="wk-tip" class="wk-tip" role="tooltip" hidden></div>
+</BaseLayout>
+
+<style is:global>
+  .wk {
+    --s1: #257de0;
+    --s2: #f47230;
+    --s3: #00b894;
+    --neg: #ec4647;
+    --grid: rgb(100 116 139 / 0.22);
+    --axis: rgb(100 116 139 / 0.55);
+    --ghost: rgb(100 116 139 / 0.45);
+  }
+  .dark .wk {
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --neg: #eb6263;
+    --grid: rgb(148 163 184 / 0.14);
+    --axis: rgb(148 163 184 / 0.4);
+    --ghost: rgb(148 163 184 / 0.4);
+  }
+  .wk-chip {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.3rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .wk-chip[aria-checked="true"],
+  .wk-chip[aria-pressed="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .wk-point {
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    background: var(--card);
+    transition: border-color 0.15s;
+  }
+  .wk-point:hover { border-color: var(--primary); }
+  .wk-point[aria-current="step"] { border-color: var(--primary); box-shadow: inset 0 3px 0 var(--primary); }
+  .wk-point b { display: block; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--primary); margin-bottom: 0.2rem; }
+  .wk svg text { fill: currentColor; font-size: 12px; }
+  .wk svg .muted { fill: var(--muted-foreground); }
+  .wk svg .hit { fill: transparent; cursor: pointer; }
+  .wk-tip {
+    position: fixed;
+    z-index: 60;
+    pointer-events: none;
+    max-width: 280px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  }
+  .wk-tip b { font-weight: 600; }
+  .wk table td, .wk table th { padding: 0.45rem 0.6rem; }
+  .wk .heat { border-radius: 0.35rem; padding: 0.15rem 0.4rem; display: inline-block; min-width: 3.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .wk input[type="range"] { accent-color: var(--primary); }
+</style>
+
+<script>
+  type Series = { start: string; v: number[] };
+  type Co = { s: string; n: string; ind?: string; st?: string; cap?: number; emp?: number; hc?: number; rg?: number; om?: number; roic?: number; hs?: number; r1y?: number };
+  type Group = {
+    k: string; n: string;
+    series: Record<string, Series>;
+    stats: Record<string, number>;
+    co: Record<string, number>;
+    inds: { n: string; c: number; emp: number; rg?: number; om?: number; hc?: number }[];
+    cos: Co[];
+  };
+  type Work = {
+    generated_at: string; month: string; jolts_month: string; cpi_yoy: number; us_chg: number; hs_cut: number;
+    totals: Record<string, Series>; groups: Group[];
+  };
+
+  const SHORT: Record<string, string> = {
+    mining: "Mining and logging", construction: "Construction", manufacturing: "Manufacturing",
+    trade: "Trade, transport, utilities", information: "Information", financial: "Finance and real estate",
+    professional: "Professional and business", health: "Education and health", leisure: "Leisure and hospitality",
+    other: "Other services", government: "Government",
+  };
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const root = document.getElementById("wk")!;
+  const cfg = JSON.parse(root.dataset.config!);
+  const $ = (id: string) => document.getElementById(id)!;
+  const tip = $("wk-tip");
+
+  // ---------- formatting
+  const pct = (v: number | undefined | null, d = 1, sign = true) => {
+    if (v == null) return "n/a";
+    const t = (v * 100).toFixed(d);
+    if (+t === 0) return `${(0).toFixed(d)}%`; // no "-0%"
+    return `${sign && v > 0 ? "+" : ""}${t}%`;
+  };
+  const num = (v: number) => Math.round(v).toLocaleString("en-US");
+  // payroll figures are in thousands
+  const jobsK = (k: number, sign = true) => {
+    const s = sign && k > 0 ? "+" : k < 0 ? "-" : "";
+    const a = Math.abs(k);
+    return a >= 1000 ? `${s}${(a / 1000).toFixed(2)} million` : `${s}${Math.round(a).toLocaleString("en-US")},000`;
+  };
+  const people = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1e3 ? `${Math.round(n / 1e3).toLocaleString("en-US")}K` : `${n}`);
+  const monthName = (ym: string) => new Date(`${ym}-15`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text?: string) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function svg(tag: string, attrs: Record<string, string | number> = {}, text?: string) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    if (text != null) e.textContent = text;
+    return e as SVGElement;
+  }
+  function showTip(ev: MouseEvent | FocusEvent, html: string) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    let x = 0, y = 0;
+    if (ev instanceof MouseEvent) { x = ev.clientX; y = ev.clientY; }
+    else { const r = (ev.target as Element).getBoundingClientRect(); x = r.right; y = r.top; }
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${Math.min(window.innerWidth - w - 8, x + 14)}px`;
+    tip.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, y - h - 10))}px`;
+  }
+  const hideTip = () => { tip.hidden = true; };
+  function hoverable(el: Element, html: () => string, onClick?: () => void) {
+    el.addEventListener("mousemove", (e) => showTip(e as MouseEvent, html()));
+    el.addEventListener("mouseleave", hideTip);
+    if (onClick) {
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+      el.addEventListener("click", onClick);
+      el.addEventListener("focus", (e) => showTip(e as FocusEvent, html()));
+      el.addEventListener("blur", hideTip);
+      el.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") onClick(); });
+    }
+  }
+  const niceStep = (span: number, n = 5) => {
+    const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  };
+  function ticks(lo: number, hi: number, n = 5) {
+    const st = niceStep(hi - lo || 1, n), out: number[] = [];
+    for (let t = Math.ceil(lo / st) * st; t <= hi + st * 1e-9; t += st) out.push(+t.toFixed(10));
+    return out;
+  }
+
+  // ---------- state
+  const state = { sel: "", point: 0, opt: {} as Record<string, string>, weights: {} as Record<string, number> };
+  let W: Work;
+  let G: Group[];
+  const label = (g: Group) => SHORT[g.k] ?? g.n;
+  const select = (k: string) => { state.sel = state.sel === k ? "" : k; ($("wk-sel") as HTMLSelectElement).value = state.sel; render(); };
+  const dim = (g: Group) => (state.sel && state.sel !== g.k ? 0.35 : 1);
+
+  // ---------- charts
+  /** Horizontal bars around zero: one row per item, value label at the bar end. */
+  function hbars(host: HTMLElement, items: { g: Group; v: number | undefined; text: string; tip: string }[], o: { fmt: (v: number) => string }) {
+    const rows = items.filter((i) => i.v != null) as { g: Group; v: number; text: string; tip: string }[];
+    const width = host.clientWidth || 700, narrow = width < 560;
+    const labelW = narrow ? 0 : 190, rowH = narrow ? 44 : 30, pad = 64;
+    const lo = Math.min(0, ...rows.map((r) => r.v)), hi = Math.max(0, ...rows.map((r) => r.v));
+    const plotL = labelW + (lo < 0 ? pad : 8), plotR = width - pad;
+    const x = (v: number) => plotL + ((v - lo) / (hi - lo || 1)) * (plotR - plotL);
+    const top = 22, height = top + rows.length * rowH + 6;
+    const s = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
+    for (const t of ticks(lo, hi, narrow ? 3 : 5)) {
+      s.append(svg("line", { x1: x(t), x2: x(t), y1: top - 4, y2: height - 4, stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      s.append(svg("text", { x: x(t), y: 12, "text-anchor": "middle", class: "muted", "font-size": 11 }, o.fmt(t)));
+    }
+    rows.forEach((r, i) => {
+      const y0 = top + i * rowH, barY = narrow ? y0 + 20 : y0 + 7, bh = narrow ? 14 : 16;
+      const g = svg("g", { opacity: dim(r.g) });
+      const name = svg("text", { x: narrow ? 0 : labelW - 8, y: narrow ? y0 + 13 : y0 + 19, "text-anchor": narrow ? "start" : "end", "font-weight": state.sel === r.g.k ? 700 : 400 }, label(r.g));
+      const a = x(Math.min(0, r.v)), b = x(Math.max(0, r.v)), w = Math.max(2, b - a);
+      const fill = r.v < 0 ? "var(--neg)" : "var(--s1)";
+      // 4px rounded data end, square at the baseline
+      const rr = Math.min(4, w / 2);
+      const d = r.v >= 0
+        ? `M${a},${barY} H${a + w - rr} Q${a + w},${barY} ${a + w},${barY + rr} V${barY + bh - rr} Q${a + w},${barY + bh} ${a + w - rr},${barY + bh} H${a} Z`
+        : `M${b},${barY} H${b - w + rr} Q${b - w},${barY} ${b - w},${barY + rr} V${barY + bh - rr} Q${b - w},${barY + bh} ${b - w + rr},${barY + bh} H${b} Z`;
+      const bar = svg("path", { d, fill });
+      const val = svg("text", { x: r.v >= 0 ? b + 6 : a - 6, y: barY + bh - 3, "text-anchor": r.v >= 0 ? "start" : "end", "font-size": 11.5 }, r.text);
+      const hit = svg("rect", { x: 0, y: y0, width, height: rowH, class: "hit" });
+      g.append(name, bar, val, hit);
+      hoverable(hit, () => r.tip, () => select(r.g.k));
+      s.append(g);
+    });
+    host.append(s);
+  }
+
+  /** Two dots per industry joined by a line: a year earlier (hollow) and now (filled). */
+  function dumbbell(host: HTMLElement, items: { g: Group; a: number; b: number; tip: string }[], fmt: (v: number) => string) {
+    const width = host.clientWidth || 700, narrow = width < 560;
+    const labelW = narrow ? 0 : 190, rowH = narrow ? 40 : 28;
+    const vals = items.flatMap((i) => [i.a, i.b]);
+    const lo = Math.floor(Math.min(...vals)), hi = Math.ceil(Math.max(...vals));
+    const plotL = labelW + 48, plotR = width - 50;
+    const x = (v: number) => plotL + ((v - lo) / (hi - lo || 1)) * (plotR - plotL);
+    const top = 22, height = top + items.length * rowH + 6;
+    const s = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
+    for (const t of ticks(lo, hi, narrow ? 3 : 6)) {
+      s.append(svg("line", { x1: x(t), x2: x(t), y1: top - 4, y2: height - 4, stroke: "var(--grid)" }));
+      s.append(svg("text", { x: x(t), y: 12, "text-anchor": "middle", class: "muted", "font-size": 11 }, fmt(t)));
+    }
+    items.forEach((r, i) => {
+      const y0 = top + i * rowH, cy = narrow ? y0 + 27 : y0 + 14;
+      const g = svg("g", { opacity: dim(r.g) });
+      g.append(svg("text", { x: narrow ? 0 : labelW - 8, y: narrow ? y0 + 12 : y0 + 18, "text-anchor": narrow ? "start" : "end", "font-weight": state.sel === r.g.k ? 700 : 400 }, label(r.g)));
+      g.append(svg("line", { x1: x(r.a), x2: x(r.b), y1: cy, y2: cy, stroke: "var(--ghost)", "stroke-width": 2 }));
+      g.append(svg("circle", { cx: x(r.a), cy, r: 5, fill: "var(--card)", stroke: "var(--ghost)", "stroke-width": 2 }));
+      g.append(svg("circle", { cx: x(r.b), cy, r: 6, fill: r.b >= r.a ? "var(--s1)" : "var(--neg)", stroke: "var(--card)", "stroke-width": 2 }));
+      // the current value sits on the outer side of its own dot
+      const up = r.b >= r.a;
+      g.append(svg("text", { x: up ? x(r.b) + 10 : x(r.b) - 10, y: cy + 4, "font-size": 11.5, "text-anchor": up ? "start" : "end" }, fmt(r.b)));
+      const hit = svg("rect", { x: 0, y: y0, width, height: rowH, class: "hit" });
+      g.append(hit);
+      hoverable(hit, () => r.tip, () => select(r.g.k));
+      s.append(g);
+    });
+    host.append(s);
+  }
+
+  /** Monthly lines on one axis, with a crosshair tooltip and direct end labels. */
+  function lines(host: HTMLElement, list: { name: string; color: string; s: Series }[], fmt: (v: number) => string, months = 60) {
+    const width = host.clientWidth || 700, height = 260, padL = 48, padR = 120, top = 12, bottom = 28;
+    const cut = list.map((l) => {
+      const n = Math.min(months, l.s.v.length), off = l.s.v.length - n;
+      const [y0, m0] = l.s.start.split("-").map(Number);
+      const dates = l.s.v.slice(off).map((_, i) => { const m = m0 - 1 + off + i; return new Date(y0 + Math.floor(m / 12), m % 12, 1); });
+      return { ...l, v: l.s.v.slice(off), dates };
+    });
+    const all = cut.flatMap((c) => c.v);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const padV = (hi - lo) * 0.08 || 1; lo -= padV; hi += padV;
+    const t0 = Math.min(...cut.map((c) => +c.dates[0])), t1 = Math.max(...cut.map((c) => +c.dates[c.dates.length - 1]));
+    const x = (d: Date) => padL + ((+d - t0) / (t1 - t0 || 1)) * (width - padL - padR);
+    const y = (v: number) => top + (1 - (v - lo) / (hi - lo)) * (height - top - bottom);
+    const s = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
+    for (const t of ticks(lo, hi, 4)) {
+      s.append(svg("line", { x1: padL, x2: width - padR, y1: y(t), y2: y(t), stroke: "var(--grid)" }));
+      s.append(svg("text", { x: padL - 6, y: y(t) + 4, "text-anchor": "end", class: "muted", "font-size": 11 }, fmt(t)));
+    }
+    for (let yr = new Date(t0).getFullYear() + 1; yr <= new Date(t1).getFullYear(); yr++) {
+      const xx = x(new Date(yr, 0, 1));
+      s.append(svg("text", { x: xx, y: height - 8, "text-anchor": "middle", class: "muted", "font-size": 11 }, String(yr)));
+    }
+    // end labels, nudged apart so they never collide
+    const ends = cut.map((c) => ({ c, y: y(c.v[c.v.length - 1]) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+    for (const c of cut) {
+      s.append(svg("polyline", { points: c.v.map((v, i) => `${x(c.dates[i])},${y(v)}`).join(" "), fill: "none", stroke: c.color, "stroke-width": 2, "stroke-linejoin": "round" }));
+    }
+    for (const e of ends) {
+      const last = e.c.v[e.c.v.length - 1];
+      s.append(svg("circle", { cx: x(e.c.dates[e.c.dates.length - 1]), cy: y(last), r: 3.5, fill: e.c.color }));
+      s.append(svg("text", { x: width - padR + 8, y: e.y + 4, "font-size": 11.5 }, `${e.c.name} ${fmt(last)}`));
+    }
+    const cross = svg("line", { y1: top, y2: height - bottom, stroke: "var(--axis)", visibility: "hidden" });
+    s.append(cross);
+    const hit = svg("rect", { x: padL, y: top, width: width - padL - padR, height: height - top - bottom, class: "hit" });
+    hit.style.cursor = "crosshair";
+    hit.addEventListener("mousemove", (ev) => {
+      const r = s.getBoundingClientRect(), px = (ev as MouseEvent).clientX - r.left;
+      const ref = cut[0];
+      let bi = 0, bd = Infinity;
+      ref.dates.forEach((d, i) => { const dd = Math.abs(x(d) - px); if (dd < bd) { bd = dd; bi = i; } });
+      const d = ref.dates[bi];
+      cross.setAttribute("x1", String(x(d))); cross.setAttribute("x2", String(x(d))); cross.setAttribute("visibility", "visible");
+      const rowsHtml = cut.map((c) => {
+        const j = c.dates.findIndex((dd) => +dd === +d);
+        return j < 0 ? "" : `<div><span style="display:inline-block;width:10px;height:2px;background:${c.color};vertical-align:middle;margin-right:6px"></span>${c.name}: <b>${fmt(c.v[j])}</b></div>`;
+      }).join("");
+      showTip(ev as MouseEvent, `<b>${d.toLocaleDateString("en-US", { month: "short", year: "numeric" })}</b>${rowsHtml}`);
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    s.append(hit);
+    host.append(s);
+  }
+
+  /** One dot per industry, labeled directly. */
+  function scatter(host: HTMLElement, pts: { g: Group; x: number; y: number; tip: string }[], xl: string, yl: string) {
+    const width = host.clientWidth || 700, height = Math.min(460, Math.max(320, width * 0.55)), padL = 56, padR = 24, top = 16, bottom = 44;
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const xr = [Math.min(0, ...xs), Math.max(...xs)], yr = [Math.min(0, ...ys), Math.max(...ys)];
+    const px = (xr[1] - xr[0]) * 0.1, py = (yr[1] - yr[0]) * 0.12;
+    const [x0, x1, y0, y1] = [xr[0] - px, xr[1] + px, yr[0] - py, yr[1] + py];
+    const X = (v: number) => padL + ((v - x0) / (x1 - x0)) * (width - padL - padR);
+    const Y = (v: number) => top + (1 - (v - y0) / (y1 - y0)) * (height - top - bottom);
+    const s = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
+    for (const t of ticks(x0, x1, 5)) {
+      s.append(svg("line", { x1: X(t), x2: X(t), y1: top, y2: height - bottom, stroke: t === 0 ? "var(--axis)" : "var(--grid)" }));
+      s.append(svg("text", { x: X(t), y: height - bottom + 16, "text-anchor": "middle", class: "muted", "font-size": 11 }, pct(t, 0)));
+    }
+    for (const t of ticks(y0, y1, 5)) {
+      s.append(svg("line", { x1: padL, x2: width - padR, y1: Y(t), y2: Y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)" }));
+      s.append(svg("text", { x: padL - 6, y: Y(t) + 4, "text-anchor": "end", class: "muted", "font-size": 11 }, pct(t, 0)));
+    }
+    s.append(svg("text", { x: (padL + width - padR) / 2, y: height - 6, "text-anchor": "middle", class: "muted", "font-size": 11.5 }, xl));
+    const yt = svg("text", { x: 12, y: (top + height - bottom) / 2, "text-anchor": "middle", class: "muted", "font-size": 11.5, transform: `rotate(-90 12 ${(top + height - bottom) / 2})` }, yl);
+    s.append(yt);
+    // labels: place right of the dot unless near the edge, then nudge overlapping ones down
+    const placed: { x: number; y: number; w: number }[] = [];
+    for (const p of [...pts].sort((a, b) => Y(a.y) - Y(b.y))) {
+      const cx = X(p.x), cy = Y(p.y), text = label(p.g), w = text.length * 6.4;
+      const right = cx + 10 + w < width - padR;
+      let ly = cy + 4;
+      const lx = right ? cx + 10 : cx - 10 - w;
+      while (placed.some((q) => Math.abs(q.y - ly) < 13 && lx < q.x + q.w && lx + w > q.x)) ly += 13;
+      placed.push({ x: lx, y: ly, w });
+      const g = svg("g", { opacity: dim(p.g) });
+      g.append(svg("circle", { cx, cy, r: state.sel === p.g.k ? 8 : 6, fill: "var(--s1)", stroke: "var(--card)", "stroke-width": 2 }));
+      g.append(svg("text", { x: lx, y: ly, "font-size": 11.5, "font-weight": state.sel === p.g.k ? 700 : 400 }, text));
+      const hit = svg("circle", { cx, cy, r: 14, class: "hit" });
+      g.append(hit);
+      hoverable(hit, () => p.tip, () => select(p.g.k));
+      s.append(g);
+    }
+    host.append(s);
+  }
+
+  // ---------- story points
+  const byPlaceChg = (g: Group) => g.stats.us_chg;
+  const byPlacePct = (g: Group) => g.stats.us_pct;
+
+  function optChips(key: string, choices: [string, string][], def: string) {
+    const host = $("wk-opts");
+    const cur = state.opt[key] ?? def;
+    for (const [v, t] of choices) {
+      const b = node("button", "wk-chip", t);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(v === cur));
+      b.onclick = () => { state.opt[key] = v; render(); };
+      host.append(b);
+    }
+    return cur;
+  }
+
+  const POINTS: { kicker: string; caption: () => string; head: () => string; note: () => string; draw: (body: HTMLElement) => void }[] = [
+    {
+      kicker: "1. Jobs added",
+      caption: () => {
+        const t = [...G].sort((a, b) => (byPlaceChg(b) ?? -1e9) - (byPlaceChg(a) ?? -1e9))[0];
+        return `${label(t)} added the most jobs`;
+      },
+      head: () => {
+        const total = W.us_chg;
+        const t = [...G].sort((a, b) => (byPlaceChg(b) ?? -1e9) - (byPlaceChg(a) ?? -1e9))[0];
+        const share = total > 0 ? ` That is ${Math.round(((byPlaceChg(t) ?? 0) / total) * 100)}% of the ${jobsK(total, false)} net new jobs.` : "";
+        return `${label(t)} added ${jobsK(byPlaceChg(t) ?? 0, false)} jobs over the past year.${share}`;
+      },
+      note: () => {
+        const losing = G.filter((g) => (byPlaceChg(g) ?? 0) < 0).map(label);
+        return `Change in payroll jobs from ${monthName(prevYear(W.month))} to ${monthName(W.month)}. ` +
+          (losing.length ? `Shrinking: ${losing.join(", ")}.` : "No industry shrank.");
+      },
+      draw: (body) => {
+        const mode = optChips("p1", [["count", "Jobs added"], ["pct", "Percent change"]], "count");
+        const items = [...G].map((g) => {
+          const v = mode === "count" ? byPlaceChg(g) : byPlacePct(g);
+          const jobs = g.stats.us_jobs;
+          return {
+            g, v,
+            text: mode === "count" ? jobsK(v ?? 0) : pct(v),
+            tip: `<b>${g.n}</b><br>${jobsK(jobs ?? 0, false)} jobs<br>Past year: ${jobsK(byPlaceChg(g) ?? 0)} (${pct(byPlacePct(g))})`,
+          };
+        }).sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9));
+        hbars(body, items, { fmt: (v) => (mode === "count" ? (Math.abs(v) >= 1000 ? `${v / 1000}M` : `${v}K`) : pct(v, 0)) });
+      },
+    },
+    {
+      kicker: "2. Still hiring",
+      caption: () => {
+        const t = [...G].sort((a, b) => (b.stats.open ?? 0) - (a.stats.open ?? 0))[0];
+        return `${label(t)} posts the most openings for its size`;
+      },
+      head: () => {
+        const t = [...G].sort((a, b) => (b.stats.open ?? 0) - (a.stats.open ?? 0))[0];
+        const fewer = G.filter((g) => g.stats.open != null && g.stats.open < (g.stats.open_prev ?? 0)).length;
+        return `${label(t)} keeps the highest openings rate, ${t.stats.open.toFixed(1)}%. ${fewer} of ${G.length} industries are posting fewer openings than a year earlier.`;
+      },
+      note: () => `The openings rate is open positions as a share of filled jobs plus openings, averaged over the 12 months to ${monthName(W.jolts_month)}; national data only. Below, the selected industry's openings, hires and quits. A high quits rate means workers feel sure they can find something better.`,
+      draw: (body) => {
+        const items = G.filter((g) => g.stats.open != null).map((g) => ({
+          g, a: g.stats.open_prev, b: g.stats.open,
+          tip: `<b>${g.n}</b><br>Openings rate: ${g.stats.open.toFixed(1)}% (a year earlier ${g.stats.open_prev?.toFixed(1)}%)<br>Hires rate: ${g.stats.hire?.toFixed(1)}%<br>Quits rate: ${g.stats.quit?.toFixed(1)}%`,
+        })).sort((a, b) => b.b - a.b);
+        const key = node("p", "text-muted-foreground mb-2 flex flex-wrap gap-4 text-xs");
+        key.innerHTML = `<span><svg width="12" height="12" style="display:inline;vertical-align:-1px"><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--ghost)" stroke-width="2"/></svg> A year earlier</span><span><svg width="12" height="12" style="display:inline;vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="var(--s1)"/></svg> Past 12 months, higher</span><span><svg width="12" height="12" style="display:inline;vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="var(--neg)"/></svg> Past 12 months, lower</span>`;
+        body.append(key);
+        const dd = node("div"); body.append(dd);
+        dumbbell(dd, items, (v) => `${v.toFixed(1)}%`);
+        const g = G.find((x) => x.k === state.sel);
+        const src = g ? g.series : { openings: W.totals.us_openings, hires: W.totals.us_hires, quits: W.totals.us_quits };
+        const h = node("h3", "mt-8 text-base font-semibold", `${g ? g.n : "All industries"}: openings, hires and quits rates, monthly`);
+        body.append(h);
+        const lc = node("div", "mt-2"); body.append(lc);
+        lines(lc, [
+          { name: "Openings", color: "var(--s1)", s: src.openings },
+          { name: "Hires", color: "var(--s2)", s: src.hires },
+          { name: "Quits", color: "var(--s3)", s: src.quits },
+        ].filter((l) => l.s), (v) => `${v.toFixed(1)}%`);
+      },
+    },
+    {
+      kicker: "3. Pay after inflation",
+      caption: () => {
+        const ok = G.filter((g) => (g.stats.real ?? -1) > 0).length;
+        return `Pay beat inflation in ${ok} of ${G.filter((g) => g.stats.real != null).length} industries`;
+      },
+      head: () => {
+        const rated = G.filter((g) => g.stats.real != null);
+        const ok = rated.filter((g) => g.stats.real > 0);
+        const best = [...rated].sort((a, b) => b.stats.real - a.stats.real)[0];
+        return `Hourly pay rose faster than prices (${pct(W.cpi_yoy, 1, false)}) in ${ok.length} of ${rated.length} industries. ${label(best)} gained the most after inflation, ${pct(best.stats.real, 1, false)}.`;
+      },
+      note: () => `Yearly change in average hourly earnings minus the yearly change in consumer prices, ${monthName(W.month)}. National data; government pay isn't in this series.`,
+      draw: (body) => {
+        const mode = optChips("p3", [["real", "After inflation"], ["nominal", "Before inflation"]], "real");
+        const items = G.filter((g) => g.stats.ahe_yoy != null).map((g) => {
+          const v = mode === "real" ? g.stats.real : g.stats.ahe_yoy;
+          return {
+            g, v, text: pct(v),
+            tip: `<b>${g.n}</b><br>Average hourly pay: $${g.stats.ahe?.toFixed(2)}<br>Change over the year: ${pct(g.stats.ahe_yoy)}<br>After ${pct(W.cpi_yoy, 1, false)} inflation: ${pct(g.stats.real)}`,
+          };
+        }).sort((a, b) => (b.v ?? 0) - (a.v ?? 0));
+        hbars(body, items, { fmt: (v) => pct(v, 1) });
+        const pay = [...G].filter((g) => g.stats.ahe).sort((a, b) => b.stats.ahe - a.stats.ahe);
+        body.append(node("p", "text-muted-foreground mt-4 text-sm",
+          `Highest average hourly pay: ${pay.slice(0, 3).map((g) => `${label(g)} $${g.stats.ahe.toFixed(2)}`).join(", ")}. Lowest: ${label(pay[pay.length - 1])} $${pay[pay.length - 1].stats.ahe.toFixed(2)}.`));
+      },
+    },
+    {
+      kicker: "4. Employers growing",
+      caption: () => {
+        const t = G.filter((g) => g.co.hc_n >= 10).sort((a, b) => b.co.hc - a.co.hc)[0];
+        return `Public ${label(t).toLowerCase()} companies added staff fastest`;
+      },
+      head: () => {
+        const pool = G.filter((g) => g.co.hc_n >= 10);
+        const hc = [...pool].sort((a, b) => b.co.hc - a.co.hc)[0];
+        const rg = [...pool].sort((a, b) => b.co.rg - a.co.rg)[0];
+        return `The typical public company in ${label(hc).toLowerCase()} grew its headcount ${pct(hc.co.hc, 1, false)} in its latest year; ${label(rg).toLowerCase()} grew revenue fastest, ${pct(rg.co.rg, 1, false)}.`;
+      },
+      note: () => "Each dot is the median listed company in an industry. Up and to the right: revenue and staff growing together, the healthiest place for a new hire. Industries with fewer than 10 companies reporting headcount are left out.",
+      draw: (body) => {
+        const pts = G.filter((g) => g.co.hc_n >= 10 && g.co.rg != null).map((g) => ({
+          g, x: g.co.rg, y: g.co.hc,
+          tip: `<b>${g.n}</b><br>${g.co.n} public companies, ${people(g.co.emp)} employees<br>Median revenue growth: ${pct(g.co.rg)}<br>Median headcount change: ${pct(g.co.hc)} (${g.co.hc_n} reporting)<br>Median operating margin: ${pct(g.co.om, 1, false)}<br>Growing revenue: ${Math.round(g.co.grow * 100)}% of companies<br>Financially strong: ${Math.round(g.co.strong * 100)}%`,
+        }));
+        scatter(body, pts, "Median revenue growth, latest fiscal year", "Median headcount change");
+      },
+    },
+    {
+      kicker: "5. Scorecard",
+      caption: () => `${label(scored()[0].g)} ranks first across the six measures`,
+      head: () => {
+        const r = scored();
+        return `Weighing every measure, ${label(r[0].g).toLowerCase()} ranks first, followed by ${label(r[1].g).toLowerCase()} and ${label(r[2].g).toLowerCase()}.`;
+      },
+      note: () => "Move the sliders to weigh what you care about; set one to zero to ignore it. Cell shading shows where an industry ranks on that measure, darker is better.",
+      draw: (body) => drawScorecard(body),
+    },
+    {
+      kicker: "6. Inside an industry",
+      caption: () => "Its job trend, sub-industries and every listed employer",
+      head: () => {
+        const g = current();
+        return `${g.n}: ${jobsK(g.stats.us_jobs, false)} jobs, ${jobsK(g.stats.us_chg ?? 0)} over the past year.`;
+      },
+      note: () => "Pick an industry above, or click one in any chart. Every listed company in it is mapped below.",
+      draw: (body) => drawIndustry(body),
+    },
+  ];
+
+  // ---------- scorecard
+  const MEASURES: { k: string; name: string; get: (g: Group) => number | undefined; fmt: (v: number) => string; tip: string }[] = [
+    { k: "jobs", name: "Job growth", get: (g) => byPlacePct(g), fmt: (v) => pct(v), tip: "Change in payroll jobs over the past year" },
+    { k: "open", name: "Openings rate", get: (g) => g.stats.open, fmt: (v) => `${v.toFixed(1)}%`, tip: "Open positions as a share of jobs, 12-month average" },
+    { k: "trend", name: "Openings trend", get: (g) => (g.stats.open != null && g.stats.open_prev != null ? g.stats.open - g.stats.open_prev : undefined), fmt: (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} pts`, tip: "Openings rate against a year earlier" },
+    { k: "real", name: "Pay after inflation", get: (g) => g.stats.real, fmt: (v) => pct(v), tip: "Hourly pay growth minus inflation" },
+    { k: "rg", name: "Company revenue growth", get: (g) => g.co.rg, fmt: (v) => pct(v), tip: "Median listed company, latest fiscal year" },
+    { k: "hc", name: "Company headcount growth", get: (g) => (g.co.hc_n >= 3 ? g.co.hc : undefined), fmt: (v) => pct(v), tip: "Median listed company, latest annual report" },
+  ];
+  function scored() {
+    const ranks: Record<string, Map<string, number>> = {};
+    for (const m of MEASURES) {
+      const vals = G.map((g) => [g.k, m.get(g)] as const).filter(([, v]) => v != null) as [string, number][];
+      vals.sort((a, b) => a[1] - b[1]);
+      ranks[m.k] = new Map(vals.map(([k], i) => [k, vals.length > 1 ? i / (vals.length - 1) : 0.5]));
+    }
+    return G.map((g) => {
+      let num = 0, den = 0;
+      for (const m of MEASURES) {
+        const w = state.weights[m.k] ?? 1, r = ranks[m.k].get(g.k);
+        if (r != null && w > 0) { num += r * w; den += w; }
+      }
+      return { g, score: den ? (num / den) * 100 : 0, ranks };
+    }).sort((a, b) => b.score - a.score);
+  }
+  function drawScorecard(body: HTMLElement) {
+    const sliders = node("div", "grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3");
+    for (const m of MEASURES) {
+      const wrap = node("label", "block text-sm");
+      const top = node("span", "flex justify-between");
+      top.append(node("span", "font-medium", m.name), node("span", "text-muted-foreground tabular-nums", `weight ${state.weights[m.k] ?? 1}`));
+      const r = document.createElement("input");
+      r.type = "range"; r.min = "0"; r.max = "3"; r.step = "1"; r.value = String(state.weights[m.k] ?? 1); r.className = "w-full";
+      r.setAttribute("aria-label", `${m.name} weight`);
+      r.oninput = () => { state.weights[m.k] = +r.value; render(); };
+      wrap.append(top, r, node("span", "text-muted-foreground block text-xs", m.tip));
+      sliders.append(wrap);
+    }
+    body.append(sliders);
+    const rows = scored();
+    const tw = node("div", "mt-6 overflow-x-auto");
+    const t = node("table", "w-full min-w-[760px] text-sm");
+    const head = node("tr", "text-muted-foreground border-b text-left text-xs");
+    head.append(node("th", "", "#"), node("th", "", "Industry"), node("th", "text-right", "Score"));
+    for (const m of MEASURES) { const th = node("th", "text-right", m.name); th.title = m.tip; head.append(th); }
+    const thead = node("thead"); thead.append(head); t.append(thead);
+    const tb = node("tbody");
+    rows.forEach((r, i) => {
+      const tr = node("tr", "border-b last:border-0 cursor-pointer hover:bg-accent/40");
+      if (state.sel === r.g.k) tr.style.outline = "2px solid var(--primary)";
+      tr.append(node("td", "text-muted-foreground tabular-nums", String(i + 1)), node("td", "font-medium", label(r.g)));
+      const sc = node("td", "text-right font-semibold tabular-nums", Math.round(r.score).toString());
+      tr.append(sc);
+      for (const m of MEASURES) {
+        const v = m.get(r.g), rk = r.ranks[m.k].get(r.g.k);
+        const td = node("td", "text-right");
+        if (v == null || rk == null) td.append(node("span", "text-muted-foreground", "n/a"));
+        else {
+          const chip = node("span", "heat", m.fmt(v));
+          chip.style.background = `color-mix(in oklab, var(--s1) ${Math.round(8 + rk * 62)}%, transparent)`;
+          if (rk > 0.6) chip.style.color = "white";
+          td.append(chip);
+        }
+        tr.append(td);
+      }
+      tr.onclick = () => { state.sel = r.g.k; ($("wk-sel") as HTMLSelectElement).value = r.g.k; state.point = 5; render(); };
+      tb.append(tr);
+    });
+    t.append(tb); tw.append(t); body.append(tw);
+  }
+
+  // ---------- one industry
+  const current = () => G.find((g) => g.k === state.sel) ?? scored()[0].g;
+  function drawIndustry(body: HTMLElement) {
+    const g = current();
+    if (!state.sel) body.append(node("p", "text-muted-foreground mb-4 text-sm", `Showing the top-ranked industry, ${label(g).toLowerCase()}. Pick another above.`));
+    const tiles = node("div", "grid grid-cols-2 gap-3 md:grid-cols-4");
+    const tile = (k: string, v: string, sub: string) => {
+      const d = node("div", "rounded-lg border p-3");
+      d.append(node("p", "text-muted-foreground text-xs", k), node("p", "mt-1 text-xl font-semibold tabular-nums", v), node("p", "text-muted-foreground mt-0.5 text-xs", sub));
+      return d;
+    };
+    tiles.append(
+      tile("Jobs, past year", jobsK(g.stats.us_chg ?? 0), pct(g.stats.us_pct)),
+      tile("Quits rate", g.stats.quit != null ? `${g.stats.quit.toFixed(1)}%` : "n/a", "workers leaving by choice, monthly"),
+      tile("Openings rate", g.stats.open != null ? `${g.stats.open.toFixed(1)}%` : "n/a", g.stats.open_prev != null ? `${g.stats.open_prev.toFixed(1)}% a year earlier` : ""),
+      tile("Average hourly pay", g.stats.ahe ? `$${g.stats.ahe.toFixed(2)}` : "n/a", g.stats.real != null ? `${pct(g.stats.real)} after inflation` : "not published"),
+    );
+    body.append(tiles);
+
+    body.append(node("h3", "mt-8 text-base font-semibold", "Jobs over five years, indexed to 100"));
+    const idx = (s?: Series) => {
+      if (!s) return undefined;
+      const v = s.v.slice(-61), [y, m] = s.start.split("-").map(Number), off = s.v.length - v.length;
+      const mm = m - 1 + off;
+      return { start: `${y + Math.floor(mm / 12)}-${String((mm % 12) + 1).padStart(2, "0")}`, v: v.map((x) => (x / v[0]) * 100) };
+    };
+    const lc = node("div", "mt-2"); body.append(lc);
+    lines(lc, [
+      { name: label(g), color: "var(--s1)", s: idx(g.series.us_jobs)! },
+      { name: "All jobs", color: "var(--s2)", s: idx(W.totals.us_jobs)! },
+    ].filter((l) => l.s), (v) => v.toFixed(0), 61);
+
+    const table = (title: string, heads: string[], rows: (string | Node)[][], note?: string) => {
+      body.append(node("h3", "mt-8 text-base font-semibold", title));
+      if (note) body.append(node("p", "text-muted-foreground mt-1 text-xs", note));
+      const w = node("div", "mt-2 overflow-x-auto");
+      const t = node("table", "w-full min-w-[620px] text-sm");
+      const hr = node("tr", "text-muted-foreground border-b text-left text-xs");
+      heads.forEach((h, i) => hr.append(node("th", i ? "text-right" : "", h)));
+      const th = node("thead"); th.append(hr); t.append(th);
+      const tb = node("tbody");
+      for (const r of rows) {
+        const tr = node("tr", "border-b last:border-0");
+        r.forEach((c, i) => { const td = node("td", i ? "text-right tabular-nums" : ""); td.append(c); tr.append(td); });
+        tb.append(tr);
+      }
+      t.append(tb); w.append(t); body.append(w);
+    };
+    if (g.inds.length) {
+      table("Inside the industry", ["Sub-industry", "Companies", "Employees", "Revenue growth", "Headcount change"],
+        g.inds.map((i) => [i.n, String(i.c), people(i.emp), pct(i.rg), pct(i.hc)]), "Listed companies worth $300 million or more; growth figures are medians.");
+    }
+  }
+
+
+  // ---------- industry constituents: every listed company, as bubbles and a table
+  type Metric = { k: keyof Co; name: string; fmt: (v: number) => string; short: string };
+  const METRICS: Metric[] = [
+    { k: "rg", name: "Revenue growth", short: "Revenue growth", fmt: (v) => pct(v) },
+    { k: "hc", name: "Headcount change", short: "Headcount", fmt: (v) => pct(v) },
+    { k: "om", name: "Operating margin", short: "Op. margin", fmt: (v) => pct(v, 1, false) },
+    { k: "roic", name: "Return on invested capital", short: "ROIC", fmt: (v) => pct(v, 1, false) },
+    { k: "r1y", name: "1-year stock return", short: "1-yr return", fmt: (v) => pct(v, 0) },
+    { k: "hs", name: "Financial health score", short: "Health", fmt: (v) => v.toFixed(0) },
+  ];
+  const metric = (k: string) => METRICS.find((m) => m.k === k)!;
+  const deep = { g: "", x: "rg", y: "hc", size: "emp", color: "sub", sub: "", pin: "", sort: "emp", dir: -1, q: "", all: false };
+  const shortName = (n: string) => {
+    let t = n;
+    for (let i = 0; i < 2; i++) t = t.replace(/,?\s+(Inc\.?|Incorporated|Corporation|Corp\.?|Holdings?|Ltd\.?|Limited|plc|Co\.?|Company|Group|N\.V\.|S\.A\.|L\.P\.|SE|AG)$/i, "");
+    return t;
+  };
+  const money = (v: number) => (v >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : `$${Math.round(v / 1e6)}M`);
+  const careers = (c: Co) => `https://www.google.com/search?q=${encodeURIComponent(`${c.n} careers`)}`;
+  const quant = (vals: number[], q: number) => {
+    const v = [...vals].sort((a, b) => a - b), i = (v.length - 1) * q, lo = Math.floor(i);
+    return v.length ? v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (i - lo) : 0;
+  };
+
+  function renderDeep() {
+    const host = $("wk-deep");
+    const show = !!state.sel || state.point === POINTS.length - 1;
+    host.hidden = !show;
+    if (!show) return;
+    const g = current();
+    if (deep.g !== g.k) Object.assign(deep, { g: g.k, sub: "", pin: "", q: "", all: false });
+    host.replaceChildren();
+    const all = g.cos;
+    if (!all.length) {
+      host.append(node("h2", "text-lg font-semibold", `${g.n}: listed companies`), node("p", "text-muted-foreground mt-2 text-sm", "No listed companies map to this industry; government jobs are public payrolls."));
+      return;
+    }
+
+    // headline and tiles
+    const head = node("div", "flex flex-wrap items-start justify-between gap-3");
+    const hl = node("div");
+    hl.append(node("p", "text-primary text-xs font-semibold tracking-wide uppercase", "Industry constituents"),
+      node("h2", "mt-1 text-xl font-semibold md:text-2xl", `${g.n}: ${all.length} listed companies`),
+      node("p", "text-muted-foreground mt-1 text-sm", "Every NYSE, NASDAQ and AMEX company worth $300 million or more whose main business sits in this industry. Hover a bubble for its numbers; click one to pin its profile."));
+    const close = node("button", "wk-chip", "Clear highlight");
+    (close as HTMLButtonElement).type = "button";
+    close.onclick = () => { state.sel = ""; ($("wk-sel") as HTMLSelectElement).value = ""; render(); };
+    head.append(hl);
+    if (state.sel) head.append(close);
+    host.append(head);
+
+    const withHc = all.filter((c) => c.hc != null);
+    const tiles = node("div", "mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6");
+    const t = (k: string, v: string, sub: string) => {
+      const d = node("div", "rounded-lg border p-3");
+      d.append(node("p", "text-muted-foreground text-xs", k), node("p", "mt-1 text-lg font-semibold tabular-nums", v), node("p", "text-muted-foreground mt-0.5 text-xs", sub));
+      return d;
+    };
+    const share = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "n/a");
+    tiles.append(
+      t("Employees", people(all.reduce((a, c) => a + (c.emp ?? 0), 0)), "at these companies, worldwide"),
+      t("Market value", money(all.reduce((a, c) => a + (c.cap ?? 0), 0)), "combined"),
+      t("Growing revenue", share(all.filter((c) => (c.rg ?? 0) > 0).length, all.filter((c) => c.rg != null).length), "of companies, latest year"),
+      t("Adding staff", share(withHc.filter((c) => c.hc! > 0).length, withHc.length), `of ${withHc.length} reporting headcount`),
+      t("Financially strong", share(all.filter((c) => (c.hs ?? 0) >= W.hs_cut).length, all.filter((c) => c.hs != null).length), `health score ${W.hs_cut}+`),
+      t("Median operating margin", pct(quant(all.filter((c) => c.om != null).map((c) => c.om!), 0.5), 1, false), "trailing twelve months"),
+    );
+    host.append(tiles);
+
+    // controls
+    const subs = [...new Map(all.map((c) => [c.ind ?? "Other", 0])).keys()].map((n) => ({
+      n, c: all.filter((c) => (c.ind ?? "Other") === n).length, emp: all.filter((c) => (c.ind ?? "Other") === n).reduce((a, c) => a + (c.emp ?? 0), 0),
+    })).sort((a, b) => b.emp - a.emp);
+    const ctl = node("div", "mt-6 flex flex-wrap items-end gap-x-5 gap-y-3");
+    const sel = (lab: string, val: string, opts: [string, string][], on: (v: string) => void) => {
+      const l = node("label", "block text-sm");
+      l.append(node("span", "text-muted-foreground mb-1 block text-xs font-semibold tracking-wide uppercase", lab));
+      const s2 = document.createElement("select");
+      s2.className = "bg-background text-foreground rounded-md border px-2 py-1.5 text-sm";
+      for (const [v, tx] of opts) { const o = node("option", "", tx); o.value = v; s2.append(o); }
+      s2.value = val;
+      s2.onchange = () => { on(s2.value); renderDeep(); };
+      l.append(s2);
+      return l;
+    };
+    const mopts = METRICS.map((m) => [m.k as string, m.name] as [string, string]);
+    ctl.append(
+      sel("Across", deep.x, mopts, (v) => (deep.x = v)),
+      sel("Up", deep.y, mopts, (v) => (deep.y = v)),
+      sel("Bubble size", deep.size, [["emp", "Employees"], ["cap", "Market value"]], (v) => (deep.size = v)),
+    );
+    host.append(ctl);
+    const chips = node("div", "mt-3 flex flex-wrap gap-2");
+    for (const sb of [{ n: "", c: all.length }, ...subs]) {
+      const b = node("button", "wk-chip", `${sb.n || "All sub-industries"} (${sb.c})`);
+      (b as HTMLButtonElement).type = "button";
+      b.setAttribute("aria-pressed", String(deep.sub === sb.n));
+      b.onclick = () => { deep.sub = sb.n; renderDeep(); };
+      chips.append(b);
+    }
+    host.append(chips);
+
+    // the companies in view
+    const view = all.filter((c) => !deep.sub || c.ind === deep.sub);
+    const colorOf = (() => {
+      const top3 = subs.slice(0, 3).map((x) => x.n);
+      const cols = ["var(--s1)", "var(--s2)", "var(--s3)"];
+      return (c: Co) => { const i = top3.indexOf(c.ind ?? ""); return i >= 0 ? cols[i] : "var(--ghost)"; };
+    })();
+    const legendItems: [string, string][] = [...subs.slice(0, 3).map((x, i) => [["var(--s1)", "var(--s2)", "var(--s3)"][i], x.n] as [string, string]), ...(subs.length > 3 ? [["var(--ghost)", "Other sub-industries"] as [string, string]] : [])];
+
+    const wrap = node("div", "mt-5 grid gap-5 lg:grid-cols-[1fr_300px]");
+    const chartCol = node("div", "min-w-0");
+    const legend = node("div", "text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs");
+    for (const [c, tx] of legendItems) legend.insertAdjacentHTML("beforeend", `<span><svg width="10" height="10" style="display:inline;vertical-align:-1px"><circle cx="5" cy="5" r="5" fill="${c}"/></svg> ${tx}</span>`);
+    legend.insertAdjacentHTML("beforeend", `<span>Bubble area: ${deep.size === "emp" ? "employees" : "market value"}</span><span>Dashed lines: industry medians</span>`);
+    chartCol.append(legend);
+    const plot = node("div", "mt-2");
+    chartCol.append(plot);
+    const card = node("aside", "rounded-lg border p-4 text-sm self-start");
+    wrap.append(chartCol, card);
+    host.append(wrap);
+    bubbles(plot, view, colorOf);
+    drawCard(card, g, all);
+
+    // the full list
+    drawConstituentTable(host, view, all);
+  }
+
+  function bubbles(host: HTMLElement, list: Co[], colorOf: (c: Co) => string) {
+    const mx = metric(deep.x), my = metric(deep.y);
+    const pts = list.filter((c) => c[mx.k] != null && c[my.k] != null && (deep.size === "emp" ? c.emp : c.cap));
+    const width = host.clientWidth || 800, height = Math.min(560, Math.max(360, width * 0.62));
+    const padL = 56, padR = 20, top = 14, bottom = 46;
+    if (pts.length < 2) { host.append(node("p", "text-muted-foreground py-10 text-center text-sm", "Too few companies report both measures. Try other axes or sub-industries.")); return; }
+    const xs = pts.map((c) => c[mx.k] as number), ys = pts.map((c) => c[my.k] as number);
+    // the middle 94% sets the axes so one outlier can't flatten the rest; outliers sit pinned to the edge
+    const dom = (v: number[]) => { let lo = quant(v, 0.03), hi = quant(v, 0.97); lo = Math.min(lo, 0); hi = Math.max(hi, 0); const p = (hi - lo) * 0.06 || 0.05; return [lo - p, hi + p]; };
+    const [x0, x1] = deep.x === "hs" ? [0, 100] : dom(xs), [y0, y1] = deep.y === "hs" ? [0, 100] : dom(ys);
+    const X = (v: number) => padL + ((Math.min(x1, Math.max(x0, v)) - x0) / (x1 - x0)) * (width - padL - padR);
+    const Y = (v: number) => top + (1 - (Math.min(y1, Math.max(y0, v)) - y0) / (y1 - y0)) * (height - top - bottom);
+    const sz = (c: Co) => (deep.size === "emp" ? c.emp! : c.cap!);
+    const maxS = Math.max(...pts.map(sz));
+    const R = (c: Co) => Math.max(3.5, Math.sqrt(sz(c) / maxS) * Math.min(34, width / 24));
+    const s = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${my.name} against ${mx.name}, one bubble per company` });
+    const fmtAxis = (m: Metric, v: number) => (m.k === "hs" ? v.toFixed(0) : pct(v, 0));
+    for (const tv of ticks(x0, x1, 6)) {
+      s.append(svg("line", { x1: X(tv), x2: X(tv), y1: top, y2: height - bottom, stroke: tv === 0 && deep.x !== "hs" ? "var(--axis)" : "var(--grid)" }));
+      s.append(svg("text", { x: X(tv), y: height - bottom + 16, "text-anchor": "middle", class: "muted", "font-size": 11 }, fmtAxis(mx, tv)));
+    }
+    for (const tv of ticks(y0, y1, 5)) {
+      s.append(svg("line", { x1: padL, x2: width - padR, y1: Y(tv), y2: Y(tv), stroke: tv === 0 && deep.y !== "hs" ? "var(--axis)" : "var(--grid)" }));
+      s.append(svg("text", { x: padL - 6, y: Y(tv) + 4, "text-anchor": "end", class: "muted", "font-size": 11 }, fmtAxis(my, tv)));
+    }
+    s.append(svg("text", { x: (padL + width - padR) / 2, y: height - 8, "text-anchor": "middle", class: "muted", "font-size": 11.5 }, `${mx.name} →`));
+    const cy0 = (top + height - bottom) / 2;
+    s.append(svg("text", { x: 13, y: cy0, "text-anchor": "middle", class: "muted", "font-size": 11.5, transform: `rotate(-90 13 ${cy0})` }, `${my.name} →`));
+    // medians of the companies in view
+    const medX = quant(xs, 0.5), medY = quant(ys, 0.5);
+    s.append(svg("line", { x1: X(medX), x2: X(medX), y1: top, y2: height - bottom, stroke: "var(--axis)", "stroke-dasharray": "4 4" }));
+    s.append(svg("line", { x1: padL, x2: width - padR, y1: Y(medY), y2: Y(medY), stroke: "var(--axis)", "stroke-dasharray": "4 4" }));
+    // biggest first so small companies stay on top and clickable
+    const order = [...pts].sort((a, b) => sz(b) - sz(a));
+    const labelled = new Set(order.slice(0, 8).map((c) => c.s));
+    if (deep.pin) labelled.add(deep.pin);
+    const dimOthers = !!deep.pin;
+    for (const c of order) {
+      const vx = c[mx.k] as number, vy = c[my.k] as number;
+      const out = vx < x0 || vx > x1 || vy < y0 || vy > y1;
+      const pinned = deep.pin === c.s;
+      const circ = svg("circle", {
+        cx: X(vx), cy: Y(vy), r: R(c), fill: colorOf(c), "fill-opacity": dimOthers && !pinned ? 0.25 : 0.72,
+        stroke: pinned ? "currentColor" : "var(--card)", "stroke-width": pinned ? 2.5 : 1.5,
+        ...(out ? { "stroke-dasharray": "3 2", stroke: "currentColor", "stroke-opacity": 0.6 } : {}),
+      });
+      circ.style.cursor = "pointer";
+      hoverable(circ, () => coTip(c, out), () => { deep.pin = deep.pin === c.s ? "" : c.s; renderDeep(); });
+      s.append(circ);
+    }
+    // direct labels for the largest companies and the pinned one, kept apart
+    const placed: { x: number; y: number; w: number }[] = [];
+    for (const c of order.filter((c) => labelled.has(c.s))) {
+      const text = shortName(c.n), w = text.length * 6.3;
+      const cx = X(c[mx.k] as number), cyy = Y(c[my.k] as number), r = R(c);
+      let lx = cx + r + 4 + w < width - padR ? cx + r + 4 : cx - r - 4 - w, ly = cyy + 4;
+      let tries = 0;
+      while (tries++ < 8 && placed.some((q) => Math.abs(q.y - ly) < 13 && lx < q.x + q.w && lx + w > q.x)) ly += 13;
+      placed.push({ x: lx, y: ly, w });
+      const tx = svg("text", { x: lx, y: ly, "font-size": 11.5, "font-weight": deep.pin === c.s ? 700 : 500, "paint-order": "stroke", stroke: "var(--card)", "stroke-width": 3 }, text);
+      tx.style.pointerEvents = "none";
+      s.append(tx);
+    }
+    host.append(s);
+    const hidden = list.length - pts.length;
+    host.append(node("p", "text-muted-foreground mt-1 text-xs",
+      `${pts.length} companies shown${hidden ? `; ${hidden} don't report both measures` : ""}. Dashed outlines sit beyond the axis range and are pinned to its edge.`));
+  }
+
+  function coTip(c: Co, out = false) {
+    const rows = METRICS.filter((m) => c[m.k] != null).map((m) => `${m.name}: <b>${m.fmt(c[m.k] as number)}</b>`).join("<br>");
+    return `<b>${c.n}</b> <span style="opacity:.7">${c.s}</span><br>${c.ind ?? ""}${c.st ? ` · HQ ${c.st}` : ""}<br>${c.emp ? `${num(c.emp)} employees` : ""}${c.cap ? ` · ${money(c.cap)}` : ""}<br>${rows}${out ? "<br><i>Beyond the axis range</i>" : ""}`;
+  }
+
+  function drawCard(card: HTMLElement, g: Group, all: Co[]) {
+    const c = all.find((x) => x.s === deep.pin);
+    if (!c) {
+      // no company pinned: the largest employers at a glance
+      card.append(node("h3", "font-semibold", "Largest employers"), node("p", "text-muted-foreground mt-1 text-xs", "Click a bubble or a row to see one company in full."));
+      const ol = node("ol", "mt-3 space-y-2");
+      for (const x of all.slice(0, 8)) {
+        const li = node("li", "flex items-baseline justify-between gap-2");
+        const b = node("button", "text-primary truncate text-left hover:underline", shortName(x.n));
+        (b as HTMLButtonElement).type = "button";
+        b.onclick = () => { deep.pin = x.s; renderDeep(); };
+        li.append(b, node("span", "text-muted-foreground shrink-0 text-xs tabular-nums", x.emp ? people(x.emp) : ""));
+        ol.append(li);
+      }
+      card.append(ol);
+      return;
+    }
+    const head = node("div", "flex items-start justify-between gap-2");
+    const h = node("div");
+    h.append(node("h3", "text-base font-semibold", c.n), node("p", "text-muted-foreground text-xs", `${c.s} · ${c.ind ?? ""}${c.st ? ` · HQ ${c.st}` : ""}`));
+    const x = node("button", "text-muted-foreground text-lg leading-none hover:text-foreground", "×");
+    (x as HTMLButtonElement).type = "button"; x.setAttribute("aria-label", "Unpin company");
+    x.onclick = () => { deep.pin = ""; renderDeep(); };
+    head.append(h, x);
+    card.append(head);
+    const facts = node("div", "mt-3 grid grid-cols-2 gap-2");
+    const f = (k: string, v: string) => { const d = node("div"); d.append(node("p", "text-muted-foreground text-xs", k), node("p", "font-semibold tabular-nums", v)); return d; };
+    const rankEmp = all.filter((o) => (o.emp ?? 0) > (c.emp ?? 0)).length + 1;
+    facts.append(f("Employees", c.emp ? num(c.emp) : "n/a"), f("Market value", c.cap ? money(c.cap) : "n/a"),
+      f("Size rank", `#${rankEmp} of ${all.length}`), f("Headcount change", pct(c.hc)));
+    card.append(facts);
+    card.append(node("p", "text-muted-foreground mt-4 text-xs font-semibold tracking-wide uppercase", "Against the industry"));
+    const list = node("div", "mt-2 space-y-2.5");
+    for (const m of METRICS) {
+      const v = c[m.k] as number | undefined;
+      if (v == null) continue;
+      const peers = all.map((o) => o[m.k] as number | undefined).filter((o): o is number => o != null);
+      const beat = peers.length > 1 ? peers.filter((o) => o < v).length / (peers.length - 1) : 0.5;
+      const row = node("div");
+      const top = node("div", "flex justify-between text-xs");
+      top.append(node("span", "", m.name), node("span", "tabular-nums", `${m.fmt(v)} · beats ${Math.round(beat * 100)}%`));
+      const bar = node("div", "mt-1 h-1.5 rounded-full bg-[var(--grid)]");
+      const fill = node("div", "h-1.5 rounded-full");
+      fill.style.width = `${Math.max(3, beat * 100)}%`;
+      fill.style.background = "var(--s1)";
+      bar.append(fill);
+      row.append(top, bar);
+      list.append(row);
+    }
+    card.append(list);
+    const a = document.createElement("a");
+    a.href = careers(c); a.target = "_blank"; a.rel = "noopener";
+    a.className = "wk-chip mt-4 inline-block";
+    a.setAttribute("aria-pressed", "true");
+    a.textContent = "Search its careers page";
+    card.append(a);
+  }
+
+  function drawConstituentTable(host: HTMLElement, view: Co[], all: Co[]) {
+    const bar = node("div", "mt-8 flex flex-wrap items-end justify-between gap-3");
+    bar.append(node("h3", "text-base font-semibold", `All companies in view (${view.length})`));
+    const q = document.createElement("input");
+    q.type = "search"; q.placeholder = "Find a company"; q.value = deep.q;
+    q.className = "bg-background text-foreground rounded-md border px-3 py-1.5 text-sm";
+    q.setAttribute("aria-label", "Find a company");
+    bar.append(q);
+    host.append(bar);
+    const tw = node("div", "mt-2 overflow-x-auto");
+    host.append(tw);
+    const cols: { k: string; name: string; get: (c: Co) => number | string | undefined; cell: (c: Co) => string }[] = [
+      { k: "n", name: "Company", get: (c) => c.n, cell: (c) => c.n },
+      { k: "ind", name: "Sub-industry", get: (c) => c.ind, cell: (c) => c.ind ?? "" },
+      { k: "st", name: "HQ", get: (c) => c.st, cell: (c) => c.st ?? "" },
+      { k: "emp", name: "Employees", get: (c) => c.emp, cell: (c) => (c.emp ? num(c.emp) : "n/a") },
+      ...METRICS.map((m) => ({ k: m.k as string, name: m.short, get: (c: Co) => c[m.k] as number | undefined, cell: (c: Co) => (c[m.k] != null ? m.fmt(c[m.k] as number) : "n/a") })),
+    ];
+    const draw = () => {
+      const needle = deep.q.trim().toLowerCase();
+      const col = cols.find((c) => c.k === deep.sort)!;
+      const rows = view.filter((c) => !needle || c.n.toLowerCase().includes(needle) || c.s.toLowerCase() === needle)
+        .sort((a, b) => {
+          const va = col.get(a), vb = col.get(b);
+          if (va == null) return 1; if (vb == null) return -1;
+          return (typeof va === "string" ? va.localeCompare(vb as string) : (va as number) - (vb as number)) * deep.dir;
+        });
+      const t = node("table", "w-full min-w-[900px] text-sm");
+      const hr = node("tr", "text-muted-foreground border-b text-left text-xs");
+      cols.forEach((c, i) => {
+        const th = node("th", i > 2 ? "text-right" : "");
+        const b = node("button", "hover:text-foreground", `${c.name}${deep.sort === c.k ? (deep.dir < 0 ? " ↓" : " ↑") : ""}`);
+        (b as HTMLButtonElement).type = "button";
+        b.onclick = () => { if (deep.sort === c.k) deep.dir *= -1; else { deep.sort = c.k; deep.dir = i > 2 ? -1 : 1; } draw(); };
+        th.append(b); hr.append(th);
+      });
+      const th = node("thead"); th.append(hr); t.append(th);
+      const tb = node("tbody");
+      for (const c of rows.slice(0, deep.all ? rows.length : 25)) {
+        const tr = node("tr", "border-b last:border-0 cursor-pointer hover:bg-accent/40");
+        if (deep.pin === c.s) tr.style.outline = "2px solid var(--primary)";
+        cols.forEach((col2, i) => {
+          const td = node("td", i > 2 ? "text-right tabular-nums" : i === 0 ? "font-medium" : "text-muted-foreground");
+          if (i === 0) {
+            td.append(document.createTextNode(shortName(c.n)), node("span", "text-muted-foreground ml-1 text-xs", c.s));
+          } else td.textContent = col2.cell(c);
+          tr.append(td);
+        });
+        tr.onclick = () => { deep.pin = c.s; renderDeep(); $("wk-deep").scrollIntoView({ behavior: "smooth", block: "start" }); };
+        tb.append(tr);
+      }
+      t.append(tb);
+      tw.replaceChildren(t);
+      if (rows.length > 25) {
+        const more = node("button", "wk-chip mt-3", deep.all ? "Show the first 25" : `Show all ${rows.length}`);
+        (more as HTMLButtonElement).type = "button";
+        more.onclick = () => { deep.all = !deep.all; draw(); };
+        tw.append(more);
+      }
+    };
+    q.oninput = () => { deep.q = q.value; draw(); };
+    draw();
+  }
+
+  // ---------- page
+  const prevYear = (ym: string) => `${+ym.slice(0, 4) - 1}${ym.slice(4)}`;
+  function render() {
+    const nav = $("wk-points");
+    nav.replaceChildren();
+    POINTS.forEach((p, i) => {
+      const b = node("button", "wk-point");
+      b.type = "button";
+      b.append(node("b", "", p.kicker), document.createTextNode(p.caption()));
+      if (i === state.point) b.setAttribute("aria-current", "step");
+      b.onclick = () => { state.point = i; render(); };
+      nav.append(b);
+    });
+    const p = POINTS[state.point];
+    $("wk-kicker").textContent = p.kicker;
+    $("wk-head").textContent = p.head();
+    $("wk-note").textContent = p.note();
+    ($("wk-prev") as HTMLButtonElement).disabled = state.point === 0;
+    ($("wk-next") as HTMLButtonElement).textContent = state.point === POINTS.length - 1 ? "Start over" : "Next";
+    $("wk-opts").replaceChildren();
+    const body = $("wk-body");
+    body.replaceChildren();
+    hideTip();
+    p.draw(body);
+    renderDeep();
+    try { history.replaceState(null, "", `#${state.point + 1}${state.sel ? `-${state.sel}` : ""}`); } catch {}
+  }
+
+  async function main() {
+    const res = await fetch(cfg.dataUrl);
+    if (!res.ok) { $("wk-body").textContent = "The data didn't load. Try again in a minute."; return; }
+    W = await res.json();
+    G = W.groups;
+    const t = W.totals;
+    const last = (s?: Series) => (s ? s.v[s.v.length - 1] : undefined);
+    const tile = (k: string, v: string, sub: string) => {
+      const d = node("div", "bg-card rounded-lg border p-4");
+      d.append(node("p", "text-muted-foreground text-xs", k), node("p", "mt-1 text-2xl font-semibold tabular-nums", v), node("p", "text-muted-foreground mt-1 text-xs", sub));
+      return d;
+    };
+    $("wk-tiles").append(
+      tile("US jobs added, past year", jobsK(W.us_chg), `${pct(W.us_chg / (last(t.us_jobs)! - W.us_chg))} to ${jobsK(last(t.us_jobs)!, false)}`),
+      tile("Job openings rate", `${last(t.us_openings)?.toFixed(1)}%`, `${last(t.us_hires)?.toFixed(1)}% hires, ${last(t.us_quits)?.toFixed(1)}% quits`),
+      tile("Unemployment rate", `${last(t.us_unrate)?.toFixed(1)}%`, "share of the labor force"),
+      tile("Inflation, past year", pct(W.cpi_yoy, 1, false), "Consumer Price Index, all items"),
+    );
+    $("wk-asof").textContent = `Jobs and pay through ${monthName(W.month)}; openings through ${monthName(W.jolts_month)}. Updated ${new Date(W.generated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.`;
+    const sel = $("wk-sel") as HTMLSelectElement;
+    for (const g of G) { const o = node("option", "", g.n); o.value = g.k; sel.append(o); }
+    sel.onchange = () => { state.sel = sel.value; render(); };
+    $("wk-prev").onclick = () => { state.point = Math.max(0, state.point - 1); render(); };
+    $("wk-next").onclick = () => { state.point = state.point === POINTS.length - 1 ? 0 : state.point + 1; render(); };
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowRight") { state.point = Math.min(POINTS.length - 1, state.point + 1); render(); }
+      if (e.key === "ArrowLeft") { state.point = Math.max(0, state.point - 1); render(); }
+    });
+    const [pn, ind] = location.hash.slice(1).split("-");
+    const n = parseInt(pn);
+    if (n >= 1 && n <= POINTS.length) state.point = n - 1;
+    if (ind && G.some((g) => g.k === ind)) { state.sel = ind; sel.value = ind; }
+    let rt = 0, lastW = window.innerWidth;
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      clearTimeout(rt); rt = window.setTimeout(render, 150);
+    });
+    render();
+  }
+  main();
+</script>

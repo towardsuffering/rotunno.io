@@ -28,7 +28,8 @@ from pathlib import Path
 import duckdb
 import requests
 
-import jobs as jobmod
+import health as healthmod
+import work as workmod
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -413,7 +414,7 @@ SNAPSHOTS = {
     "estimates": ("analyst-estimates", {"period": "annual", "limit": 4}, 14, "fl"),
     "dividends": ("dividends", {"limit": 24}, 14, "fl"),
     "segments": ("revenue-product-segmentation", {"period": "annual"}, 30, "fl"),
-    "employees": ("employee-count", {"limit": 10}, 30, "fl"),
+    "employees": ("employee-count", {"limit": 10}, 30, "big"),  # Florida plus every US company worth $1B+
 }
 SNAPSHOT_BUDGET = int(os.environ.get("SNAPSHOT_BUDGET", "10000"))  # calls per run, about 36 minutes
 
@@ -427,10 +428,11 @@ def job_snapshots(con, fmp: FMP, budget: int = SNAPSHOT_BUDGET, only: list[str] 
         fl = tracked_symbols(con)
         sources = [s for s in SNAPSHOTS if not only or s in only]
         cap = dict(con.execute("SELECT symbol, coalesce(market_cap, 0) FROM company").fetchall())
+        big = sorted(set(fl) | {s for s in us if cap.get(s, 0) >= 1e9})
         plan = {}
         for src in sources:
             endpoint, params, max_age, scope = SNAPSHOTS[src]
-            universe = us if scope == "us" else fl
+            universe = {"us": us, "fl": fl, "big": big}[scope]
             last = dict(con.execute("SELECT symbol, fetched_at FROM snapshot WHERE source = ?", [src]).fetchall())
             cutoff = dt.datetime.now() - dt.timedelta(days=max_age) + dt.timedelta(hours=3)
             # never fetched first, then oldest; ties go to the largest companies
@@ -467,104 +469,28 @@ def job_snapshots(con, fmp: FMP, budget: int = SNAPSHOT_BUDGET, only: list[str] 
             stats["rows"] += upsert(con, "snapshot", ["symbol", "source", "payload", "fetched_at"], rows)
 
 
-CAREERS_PER_RUN = int(os.environ.get("CAREERS_PER_RUN", "250"))
+def job_labor(con, fmp=None) -> None:
+    """Federal jobs, openings, hires, quits and pay by industry group (FRED public CSVs, no FMP calls)."""
+    with run_job(con, None, "labor") as stats:
+        rows, missing = [], []
 
+        def one(item):
+            name, ids = item
+            for fid in ids:
+                data = workmod.fetch(fid)
+                if data:
+                    return name, fid, data
+                time.sleep(0.5)
+            return name, None, None
 
-def job_careers(con, fmp=None, limit: int = CAREERS_PER_RUN) -> None:
-    """Find where each healthy company posts jobs. New companies first; misses retried monthly, hits quarterly."""
-    with run_job(con, None, "careers") as stats:
-        rows, companies = build_screener_rows(con)
-        health = jobmod.health_scores(rows)
-        site = dict(con.execute("SELECT symbol, website FROM company").fetchall())
-        known = {r[0]: (r[1], r[2]) for r in con.execute("SELECT symbol, ats, discovered_at FROM careers").fetchall()}
-        now = dt.datetime.now()
-        due = []
-        # every US listing worth $1B or more, the healthy list first, then by size
-        def order(r):
-            h = health.get(r["s"])
-            return (0 if h and jobmod.is_healthy(h, r.get("cap")) else 1, -(r.get("cap") or 0))
-        for r in sorted(rows, key=order):
-            if (r.get("cap") or 0) < jobmod.HEALTHY_MIN_CAP:
-                continue
-            k = known.get(r["s"])
-            age = (now - k[1]).days if k else None
-            if k is None or (k[0] == "none" and age >= 30) or age >= 90:
-                due.append(r)
-        due = due[:limit]
-        print(f"    careers to discover: {len(due)}")
-        found = []
-        with ThreadPoolExecutor(6) as pool:
-            for r, res in zip(due, pool.map(lambda r: jobmod.discover(r["s"], r["n"], site.get(r["s"])), due)):
-                ats, board, url = res
-                found.append({"symbol": r["s"], "ats": ats, "board": board, "url": url, "discovered_at": now})
-        stats["rows"] = upsert(con, "careers", ["symbol", "ats", "board", "url", "discovered_at"], found)
-        by = defaultdict(int)
-        for f in found:
-            by[f["ats"]] += 1
-        print("    found:", dict(by))
-
-
-EMPLOYERS_PER_RUN = int(os.environ.get("EMPLOYERS_PER_RUN", "300"))
-
-
-def job_employers(con, fmp=None, limit: int = EMPLOYERS_PER_RUN) -> None:
-    """Private employers named in public remote-job feeds: find their board on the public job-board APIs.
-    New names first; misses are retried after 60 days, hits re-checked after 90."""
-    with run_job(con, None, "employers") as stats:
-        names = jobmod.feed_employers()
-        public = {jobmod.norm_name(n) for (n,) in con.execute("SELECT company_name FROM company WHERE company_name IS NOT NULL").fetchall()}
-        known = {r[0]: (r[1], r[2]) for r in con.execute(
-            "SELECT lower(name), ats, discovered_at FROM careers WHERE symbol LIKE '@%'").fetchall()}
-        now = dt.datetime.now()
-        due = []
-        for name, src in names.items():
-            if jobmod.norm_name(name) in public:
-                continue
-            k = known.get(name.lower())
-            age = (now - k[1]).days if k else None
-            if k is None or (k[0] == "none" and age >= 60) or age >= 90:
-                due.append((name, src))
-        due = due[:limit]
-        print(f"    employers named in feeds: {len(names)}, to check: {len(due)}")
-        # logos for employers already found, refreshed from tonight's feeds
-        if jobmod.FEED_LOGOS:
-            con.executemany("UPDATE careers SET logo = ? WHERE symbol LIKE '@%' AND lower(name) = lower(?)",
-                            [(url, name) for name, url in jobmod.FEED_LOGOS.items()])
-        found = []
-        with ThreadPoolExecutor(6) as pool:
-            for (name, src), res in zip(due, pool.map(lambda d: jobmod.find_board(d[0]), due)):
-                ats, board, url = res or ("none", None, None)
-                key = f"@{board}" if board else f"@?{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}"
-                found.append({"symbol": key, "ats": ats, "board": board, "url": url, "discovered_at": now, "name": name, "source": src})
-        # one row per board: two names can lead to the same board
-        found = list({f["symbol"]: f for f in found}.values())
-        stats["rows"] = upsert(con, "careers", ["symbol", "ats", "board", "url", "discovered_at", "name", "source"], found)
-        print(f"    boards found: {sum(1 for f in found if f['ats'] != 'none')} of {len(found)}")
-
-
-def job_jobs(con, fmp=None) -> None:
-    """Pull openings from the official public job-board APIs and keep data, analytics and AI roles in scope."""
-    with run_job(con, None, "jobs") as stats:
-        # one read per board; a public company's ticker wins over a feed's name for the same board
-        boards = list({(ats, board): (sym, ats, board) for sym, ats, board in con.execute(
-            "SELECT symbol, ats, board FROM careers WHERE ats IN ('greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workday') "
-            "ORDER BY symbol LIKE '@%' DESC").fetchall()}.values())
-        matches, ok = jobmod.pull_all(boards)
-        print(f"    boards answered: {ok} of {len(boards)}, matching openings: {len(matches)}")
-        if boards and ok < len(boards) * 0.3:  # Workday refusals are expected some nights
-            raise RuntimeError(f"only {ok} of {len(boards)} job boards answered")
-        today = dt.date.today()
-        first = {(a, b): c for a, b, c in con.execute("SELECT symbol, job_id, first_seen FROM job_posting").fetchall()}
-        stats["rows"] = upsert(con, "job_posting",
-            ["symbol", "job_id", "ats", "title", "family", "location", "where_tag", "url", "posted_at", "first_seen", "last_seen",
-             "pay_min", "pay_max", "level"],
-            [{**m, "first_seen": first.get((m["symbol"], m["job_id"]), today), "last_seen": today} for m in matches])
-        # anything seen today that this pull no longer keeps (closed, or filtered out by the rules) drops off
-        con.execute("CREATE OR REPLACE TEMP TABLE kept AS SELECT * FROM (VALUES ('', '')) t(symbol, job_id) WHERE false")
-        if matches:
-            con.executemany("INSERT INTO kept VALUES (?, ?)", [(m["symbol"], m["job_id"]) for m in matches])
-        con.execute("DELETE FROM job_posting WHERE last_seen = ? AND (symbol, job_id) NOT IN (SELECT symbol, job_id FROM kept)",
-                    [today])
+        with ThreadPoolExecutor(4) as pool:
+            for name, fid, data in pool.map(one, workmod.wanted()):
+                if not data:
+                    missing.append(name)
+                    continue
+                rows += [{"series": name, "fred_id": fid, "date": d, "value": v} for d, v in data]
+        stats["rows"] = upsert(con, "labor_series", ["series", "fred_id", "date", "value"], rows)
+        print(f"    series: {len(workmod.wanted()) - len(missing)} read" + (f", missing: {', '.join(missing)}" if missing else ""))
 
 
 MARKET_SOURCES = {
@@ -783,7 +709,7 @@ def build_screener_rows(con) -> tuple[list[dict], list[dict]]:
 def export_screener(con, out: Path) -> int:
     """National screener rows plus market-wide data. Keys are short to keep the file small."""
     rows, companies = build_screener_rows(con)
-    health = jobmod.health_scores(rows)
+    health = healthmod.health_scores(rows)
     for r in rows:
         if r["s"] in health:
             r["hs"] = health[r["s"]]["score"]
@@ -810,185 +736,8 @@ def export_screener(con, out: Path) -> int:
             data = sorted(data, key=lambda r: r["date"])
         market[src] = data
     write_json(out / "market.json", market)
-    export_jobs(con, out, rows, health)
+    export_work(con, out, rows)
     return len(rows)
-
-
-# metrics each company is compared on against its industry: (key, higher is better)
-PEER_METRICS = [("gm", 1), ("om", 1), ("nm", 1), ("roic", 1), ("roe", 1), ("rg", 1), ("eg", 1), ("fcfy", 1),
-                ("cr", 1), ("de", -1), ("ic", 1), ("nde", -1), ("alt", 1), ("pio", 1), ("pe", -1), ("r1y", 1)]
-# the short list behind the one-number industry standing on /jobs/
-STANDING = [("om", 1), ("roic", 1), ("rg", 1), ("fcfy", 1), ("de", -1), ("pio", 1)]
-PEER_MIN = 8  # an industry thinner than this is compared at the sector level
-
-
-def _quantile(vals: list[float], q: float) -> float:
-    i = (len(vals) - 1) * q
-    lo, hi = int(i), min(int(i) + 1, len(vals) - 1)
-    return vals[lo] + (vals[hi] - vals[lo]) * (i - lo)
-
-
-def export_jobs(con, out: Path, rows: list[dict], health: dict) -> None:
-    """jobs.json: matching openings, and every company that has one or makes the healthy list, with its industry standing.
-    Private employers carry no financials. jobs-co/<SYMBOL>.json: one public company's profile, ratios, standing on each
-    ratio within its industry, and largest competitors."""
-    careers = {r["symbol"]: r for r in rows_as_dicts(con, "SELECT * FROM careers")}
-    postings = rows_as_dicts(con, """
-        SELECT symbol, title, family, level, location, where_tag, url, posted_at, first_seen, pay_min, pay_max
-        FROM job_posting WHERE last_seen >= current_date - 1 ORDER BY first_seen DESC, posted_at DESC""")
-    families = {f for f, _ in jobmod.FAMILIES}
-    postings = [j for j in postings if j["family"] in families]  # rows from retired role families age out
-    # a private entry whose board belongs to a public company is that company: keep the public one
-    public_boards = {(c["ats"], c["board"]) for k, c in careers.items() if not k.startswith("@") and c.get("board")}
-    dupes = {k for k, c in careers.items() if k.startswith("@") and (c.get("ats"), c.get("board")) in public_boards}
-    # and a private entry named like a listed company is credited to that company's ticker
-    by_name = {}
-    for r in sorted(rows, key=lambda r: -(r.get("cap") or 0)):
-        by_name.setdefault(jobmod.norm_name(r["n"]), r["s"])
-    alias = {k: by_name[jobmod.norm_name(c.get("name") or "")] for k, c in careers.items()
-             if k.startswith("@") and k not in dupes and jobmod.norm_name(c.get("name") or "") in by_name}
-    for j in postings:
-        j["symbol"] = alias.get(j["symbol"], j["symbol"])
-    postings = [j for j in postings if j["symbol"] not in dupes and jobmod.family_of(j["title"])]
-    per = defaultdict(int)
-    for j in postings:
-        per[j["symbol"]] += 1
-
-    # peer groups: every US listing in the same industry, or the sector when the industry is thin
-    real = [r for r in rows if r.get("ind") != "Shell Companies" and r.get("om") is not None]
-    by_ind, by_sec = defaultdict(list), defaultdict(list)
-    for r in real:
-        by_ind[r.get("ind")].append(r)
-        by_sec[r.get("sec")].append(r)
-
-    def group_of(r):
-        g = by_ind.get(r.get("ind"), [])
-        return ("industry", r.get("ind"), g) if len(g) >= PEER_MIN else ("sector", r.get("sec"), by_sec.get(r.get("sec"), []))
-
-    sorted_cache: dict[tuple, list[float]] = {}
-
-    def dist(kind, name, members, key):
-        k = (kind, name, key)
-        if k not in sorted_cache:
-            sorted_cache[k] = sorted(m[key] for m in members if isinstance(m.get(key), (int, float)))
-        return sorted_cache[k]
-
-    def pct_in(vals, v, direction):
-        """share of the group this company beats on this metric, 0 to 100"""
-        if not vals:
-            return None
-        below = sum(1 for x in vals if x < v) + 0.5 * sum(1 for x in vals if x == v)
-        p = below / len(vals) * 100
-        return round(p if direction > 0 else 100 - p)
-
-    companies, details = [], {}
-    for r in rows:
-        h = health.get(r["s"])
-        strong = bool(h and jobmod.is_healthy(h, r.get("cap")))
-        if not strong and not per[r["s"]]:
-            continue
-        c = careers.get(r["s"], {})
-        kind, gname, members = group_of(r)
-        cmp, standing = {}, []
-        for key, d in PEER_METRICS:
-            v = r.get(key)
-            vals = dist(kind, gname, members, key)
-            if not isinstance(v, (int, float)) or len(vals) < 5:
-                continue
-            p = pct_in(vals, v, d)
-            cmp[key] = {"v": v, "p": p, "n": len(vals), "q": [_r(_quantile(vals, q), 4) for q in (0.1, 0.25, 0.5, 0.75, 0.9)]}
-            if (key, d) in STANDING:
-                standing.append(p)
-        companies.append({
-            "s": r["s"], "n": r["n"], "c": r.get("c"), "st": r.get("st"), "sec": r.get("sec"), "ind": r.get("ind"),
-            "cap": r.get("cap"), "emp": r.get("emp"), "score": h["score"] if h else None, "kind": "strong" if strong else "public",
-            "flags": (h or {}).get("flags") or [],
-            "ir": round(sum(standing) / len(standing)) if len(standing) >= 3 else None,
-            "ig": gname, "ik": kind, "in": len(members),
-            "ats": c.get("ats"), "careers": c.get("url"), "jobs": per[r["s"]],
-        })
-        peers = sorted((m for m in members if m["s"] != r["s"]), key=lambda m: -(m.get("cap") or 0))[:8]
-        details[r["s"]] = {"cmp": cmp, "pillars": (h or {}).get("pillars") or {}, "peers": peers}
-    companies.sort(key=lambda c: -(c["score"] or 0))
-    healthy = {c["s"]: c for c in companies}  # every public company with a page
-    strong_set = {c["s"] for c in companies if c["kind"] == "strong"}
-    # private employers with openings
-    for key, n in per.items():
-        if key.startswith("@") and key in careers:
-            c = careers[key]
-            companies.append({"s": key, "n": c.get("name") or key[1:], "kind": "private", "src": c.get("source"), "img": c.get("logo"),
-                              "ats": c.get("ats"), "careers": c.get("url"), "jobs": n, "flags": []})
-    allco = {c["s"] for c in companies}
-
-    profiles = {p["symbol"]: p for p in rows_as_dicts(con, f"""
-        SELECT symbol, ceo, website, description, ipo_date, image, exchange, address, zip
-        FROM company WHERE symbol IN ({",".join("?" * len(healthy)) or "NULL"})""", list(healthy))}
-    for c in companies:
-        prof = profiles.get(c["s"]) or {}
-        if prof.get("image"):
-            c["img"] = prof["image"]
-        # the company's web domain: the page shows its site icon first, which reads on a light tile
-        host = re.sub(r"^https?://", "", str(prof.get("website") or "")).split("/")[0].lower()
-        if host.startswith("www."):
-            host = host[4:]
-        if "." in host:
-            c["dom"] = host
-    by_row = {r["s"]: r for r in rows}
-    co_dir = out / "jobs-co"
-    if co_dir.exists():  # companies that left the list lose their file
-        for f in co_dir.glob("*.json"):
-            f.unlink()
-    peer_keys = ("cap", "rg", "gm", "om", "nm", "roic", "de", "fcfy", "pe", "r1y")
-    for sym, det in details.items():
-        p, r = profiles.get(sym, {}), by_row[sym]
-        write_json(co_dir / f"{sym}.json", {
-            "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
-            "p": {"ceo": p.get("ceo"), "web": p.get("website"), "desc": p.get("description"),
-                  "ipo": str(p.get("ipo_date") or "") or None, "img": p.get("image"), "ex": p.get("exchange"),
-                  "addr": ", ".join(x for x in (p.get("address"), r.get("c"), r.get("st"), p.get("zip")) if x) or None},
-            "fin": {k: r[k] for k in ("px", "pio") if r.get(k) is not None},
-            "pillars": det["pillars"], "cmp": det["cmp"],
-            "peers": [{"s": m["s"], "n": m["n"], "st": m.get("st"), "hs": health.get(m["s"], {}).get("score"),
-                       "ok": m["s"] in healthy, "strong": m["s"] in strong_set, "jobs": healthy[m["s"]]["jobs"] if m["s"] in healthy else 0,
-                       **{k: m[k] for k in peer_keys if m.get(k) is not None}} for m in det["peers"]],
-        })
-
-    # one role posted once per city shows once, with every city and the most workable location tag
-    reach = {"remote": 0, "jacksonville": 1, "florida": 2, "us": 3, "international": 4}
-    merged: dict[tuple, dict] = {}
-    for j in postings:
-        if j["symbol"] not in allco:
-            continue
-        k = (j["symbol"], j["title"].strip().lower())
-        m = merged.get(k)
-        if m is None:
-            merged[k] = {"s": j["symbol"], "t": j["title"].strip(), "f": j["family"], "lv": j["level"] or "Mid",
-                         "locs": [j["location"]], "w": j["where_tag"],
-                         "u": j["url"], "p": str(j["posted_at"] or ""), "fs": str(j["first_seen"] or ""),
-                         "lo": j["pay_min"], "hi": j["pay_max"]}
-            continue
-        if j["location"] and j["location"] not in m["locs"]:
-            m["locs"].append(j["location"])
-        if reach.get(j["where_tag"], 9) < reach.get(m["w"], 9):
-            m["w"], m["u"] = j["where_tag"], j["url"]
-        m["p"] = max(m["p"], str(j["posted_at"] or ""))
-        if j["pay_min"] and (not m["lo"] or j["pay_max"] > m["hi"]):
-            m["lo"], m["hi"] = j["pay_min"], j["pay_max"]
-    jobs = []
-    for m in merged.values():
-        locs = [l for l in m.pop("locs") if l]
-        m["loc"] = "; ".join(locs[:3]) + (f" and {len(locs) - 3} more" if len(locs) > 3 else "")
-        if not m["lo"]:
-            m.pop("lo"), m.pop("hi")
-        jobs.append(m)
-    for c in companies:
-        c["jobs"] = sum(1 for j in jobs if j["s"] == c["s"])
-    write_json(out / "jobs.json", {
-        "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
-        "rules": {"score": jobmod.HEALTHY_SCORE, "min_cap": jobmod.HEALTHY_MIN_CAP},
-        "scored": len(health),
-        "companies": companies, "jobs": jobs,
-    })
 
 
 def last_business_day(today: dt.date) -> dt.date:
@@ -996,6 +745,120 @@ def last_business_day(today: dt.date) -> dt.date:
     while d.weekday() >= 5:
         d -= dt.timedelta(days=1)
     return d
+
+
+def _median(vals):
+    v = sorted(x for x in vals if x is not None)
+    if not v:
+        return None
+    m = len(v) // 2
+    return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+
+
+def export_work(con, out: Path, rows: list[dict]) -> None:
+    """work.json: US federal labor data by industry group beside the public companies in each group."""
+    series: dict[str, list[tuple[dt.date, float]]] = {}
+    for name, d, v in con.execute("SELECT series, date, value FROM labor_series ORDER BY series, date").fetchall():
+        series.setdefault(name, []).append((d, v))
+    if "us_jobs" not in series:
+        print("    work: no labor data yet, skipped")
+        return
+
+    def compact(name, months=73):
+        pts = series.get(name, [])[-months:]
+        return {"start": pts[0][0].isoformat()[:7], "v": [round(v, 2) for _, v in pts]} if pts else None
+
+    def at(name, back=0):
+        pts = series.get(name, [])
+        return pts[-1 - back][1] if len(pts) > back else None
+
+    def avg(name, n=12, skip=0):
+        pts = series.get(name, [])
+        sl = pts[len(pts) - skip - n: len(pts) - skip] if len(pts) >= n + skip else []
+        return round(sum(v for _, v in sl) / n, 2) if sl else None
+
+    def pct(a, b):
+        return round(a / b - 1, 4) if a is not None and b else None
+
+    cpi_yoy = pct(at("cpi"), at("cpi", 12))
+
+    # headcount change from the two latest annual filings
+    hc = {}
+    for sym, payload in con.execute("SELECT symbol, payload FROM snapshot WHERE source = 'employees'").fetchall():
+        recs = [r for r in (json.loads(payload) or []) if r.get("employeeCount") and r.get("periodOfReport")]
+        recs.sort(key=lambda r: r["periodOfReport"], reverse=True)
+        if len(recs) >= 2:
+            a, b = recs[0], next((r for r in recs[1:] if r["periodOfReport"][:4] < recs[0]["periodOfReport"][:4]), None)
+            if b and b["employeeCount"] > 0:
+                hc[sym] = {"now": a["employeeCount"], "yoy": round(a["employeeCount"] / b["employeeCount"] - 1, 4),
+                           "yr": a["periodOfReport"][:4]}
+
+    by_group: dict[str, list[dict]] = {}
+    for r in rows:
+        g = workmod.INDUSTRY_GROUP.get(r.get("ind"))
+        if g and (r.get("cap") or 0) >= 3e8:  # listed companies worth $300M+
+            by_group.setdefault(g, []).append(r)
+
+    def co(r):
+        h = hc.get(r["s"], {})
+        return {k: v for k, v in {"s": r["s"], "n": r["n"], "ind": r.get("ind"), "st": r.get("st"),
+                                  "cap": round(r["cap"]) if r.get("cap") else None, "emp": h.get("now") or r.get("emp"), "hc": h.get("yoy"),
+                                  "rg": r.get("rg"), "om": r.get("om"), "roic": r.get("roic"), "hs": r.get("hs"),
+                                  "r1y": r.get("r1y")}.items() if v is not None}
+
+    us_total_chg = (at("us_jobs") or 0) - (at("us_jobs", 12) or 0)
+    groups = []
+    for key, name, *_ in workmod.GROUPS:
+        g = key + "."
+        us_chg = (at(g + "us_jobs") - at(g + "us_jobs", 12)) if at(g + "us_jobs", 12) is not None else None
+        ahe_yoy = pct(at(g + "ahe"), at(g + "ahe", 12))
+        cos = by_group.get(key, [])
+        hcs = [hc[c["s"]]["yoy"] for c in cos if c["s"] in hc and abs(hc[c["s"]]["yoy"]) < 1]
+        inds: dict[str, list[dict]] = {}
+        for c in cos:
+            inds.setdefault(c["ind"], []).append(c)
+        groups.append({
+            "k": key, "n": name,
+            "series": {m: compact(g + m) for m in ("us_jobs", "openings", "hires", "quits", "ahe")
+                       if series.get(g + m)},
+            "stats": {k: v for k, v in {
+                "us_jobs": at(g + "us_jobs"), "us_chg": round(us_chg, 1) if us_chg is not None else None,
+                "us_pct": pct(at(g + "us_jobs"), at(g + "us_jobs", 12)),
+                "us_share": round(us_chg / us_total_chg, 4) if us_chg is not None and us_total_chg else None,
+                "open": avg(g + "openings"), "open_prev": avg(g + "openings", skip=12),
+                "hire": avg(g + "hires"), "quit": avg(g + "quits"),
+                "ahe": at(g + "ahe"), "ahe_yoy": ahe_yoy,
+                "real": round(ahe_yoy - cpi_yoy, 4) if ahe_yoy is not None and cpi_yoy is not None else None,
+            }.items() if v is not None},
+            "co": {k: v for k, v in {
+                "n": len(cos), "emp": sum(c.get("emp") or 0 for c in cos),
+                "rg": _median([c.get("rg") for c in cos]), "om": _median([c.get("om") for c in cos]),
+                "roic": _median([c.get("roic") for c in cos]), "r1y": _median([c.get("r1y") for c in cos]),
+                "grow": round(sum(1 for c in cos if (c.get("rg") or 0) > 0) / len(cos), 4) if cos else None,
+                "strong": round(sum(1 for c in cos if (c.get("hs") or 0) >= healthmod.HEALTHY_SCORE) / len(cos), 4) if cos else None,
+                "hc": _median(hcs), "hc_n": len(hcs),
+            }.items() if v is not None},
+            "inds": sorted(({"n": i, "c": len(cs), "emp": sum(c.get("emp") or 0 for c in cs),
+                             "rg": _median([c.get("rg") for c in cs]), "om": _median([c.get("om") for c in cs]),
+                             "hc": _median([hc[c["s"]]["yoy"] for c in cs if c["s"] in hc and abs(hc[c["s"]]["yoy"]) < 1])}
+                            for i, cs in inds.items()), key=lambda x: -x["emp"]),
+            # every listed company in the group, largest employers first
+            "cos": [co(c) for c in sorted(cos, key=lambda c: -(hc.get(c["s"], {}).get("now") or c.get("emp") or 0))],
+        })
+    work = {
+        "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "month": series["us_jobs"][-1][0].isoformat()[:7],
+        "jolts_month": max((series[k][-1][0] for k in series if k.endswith(".openings")), default=None),
+        "totals": {k: compact(k) for k in workmod.TOTALS if series.get(k)},
+        "cpi_yoy": cpi_yoy,
+        "us_chg": round(us_total_chg, 1),
+        "hs_cut": healthmod.HEALTHY_SCORE,
+        "groups": groups,
+    }
+    if work["jolts_month"]:
+        work["jolts_month"] = work["jolts_month"].isoformat()[:7]
+    write_json(out / "work.json", work)
+    print(f"    work: {len(groups)} industry groups, {sum(len(v) for v in by_group.values())} companies, {len(hc)} with headcount history")
 
 
 def health_report(con) -> dict:
@@ -1059,7 +922,7 @@ def job_status(con) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("jobs", nargs="+", choices=["nightly", "universe", "profiles", "prices", "fundamentals",
-                                                "peers", "news", "snapshots", "market", "careers", "employers", "jobs", "export",
+                                                "peers", "news", "snapshots", "market", "labor", "export",
                                                 "health", "status"])
     ap.add_argument("--budget", type=int, default=SNAPSHOT_BUDGET, help="snapshot call budget for this run")
     ap.add_argument("--only", default="", help="comma-separated snapshot sources to refresh (default: all)")
@@ -1067,7 +930,7 @@ def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)  # live progress in CI logs and redirected runs
 
     con = connect()
-    needs_api = set(args.jobs) - {"export", "health", "status", "careers", "employers", "jobs"}
+    needs_api = set(args.jobs) - {"export", "health", "status", "labor"}
     fmp = FMP(load_api_key()) if needs_api else None
     t0 = time.time()
 
@@ -1085,13 +948,11 @@ def main() -> None:
             job_news(con, fmp)
             job_market(con, fmp)
             job_snapshots(con, fmp, budget=args.budget)
-            job_careers(con)
-            job_employers(con)
-            job_jobs(con)
+            job_labor(con)
             job_export(con)
             ok = job_health(con)
-        elif job in ("careers", "employers", "jobs"):
-            globals()[f"job_{job}"](con)
+        elif job == "labor":
+            job_labor(con)
             ok = True
         elif job in ("export", "health", "status"):
             ok = {"export": lambda: job_export(con) or True, "health": lambda: job_health(con),

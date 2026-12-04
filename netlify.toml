@@ -133,13 +133,8 @@
     Content-Type = "application/x-ipynb+json"
     Content-Disposition = "attachment"
 
-# company pages render in the browser from nightly data; older /jobs/<ticker>/ links land there
+# the jobs app was retired; its links land on the Where to Work dashboard
 [[redirects]]
-  from   = "/jobs/:sym/"
-  to     = "/jobs/company/?s=:sym"
-  status = 301
-
-[[redirects]]
-  from   = "/jobs/:sym"
-  to     = "/jobs/company/?s=:sym"
+  from   = "/jobs/*"
+  to     = "/work/"
   status = 301

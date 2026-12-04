@@ -120,8 +120,8 @@ const navConfig: navItem[] = [
     link: "/blog",
   },
   {
-    text: "Jobs",
-    link: "/jobs/",
+    text: "Where to Work",
+    link: "/work/",
   },
 ];
 
