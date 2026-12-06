@@ -1,4 +1,5 @@
-"""Where to work: federal labor data by industry, read from FRED's public CSV downloads (no key).
+"""Where to work: federal labor data by industry, from the Bureau of Labor Statistics public API,
+with FRED's public CSV downloads as the fallback (FRED turns away some cloud hosts, GitHub's runners among them).
 
 Eleven BLS industry groups (supersectors), each with US employment (CES),
 job openings, hires and quits rates (JOLTS) and average hourly earnings (CES). FMP industries map onto
@@ -7,7 +8,9 @@ the same groups so company results line up with the federal numbers.
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import io
+import os
 import time
 
 import requests
@@ -29,6 +32,15 @@ GROUPS = [
     ("other", "Other services", "USSERV", "8100", "CES8000000003"),
     ("government", "Government", "USGOVT", "9000", None),
 ]
+# BLS ids: CES supersector code and 6-digit JOLTS industry code for each group
+BLS_GROUP = {"mining": ("10", "110099"), "construction": ("20", "230000"), "manufacturing": ("30", "300000"),
+             "trade": ("40", "400000"), "information": ("50", "510000"), "financial": ("55", "510099"),
+             "professional": ("60", "540099"), "health": ("65", "600000"), "leisure": ("70", "700000"),
+             "other": ("80", "810000"), "government": ("90", "900000")}
+BLS_TOTALS = {"us_jobs": "CES0000000001", "us_unrate": "LNS14000000", "cpi": "CUSR0000SA0",
+              "us_openings": "JTS000000000000000JOR", "us_hires": "JTS000000000000000HIR",
+              "us_quits": "JTS000000000000000QUR", "us_ahe": "CES0500000003"}
+BLS_URL = "https://api.bls.gov/publicAPI/{}/timeseries/data/"
 TOTALS = {"us_jobs": "PAYEMS", "us_unrate": "UNRATE", "cpi": "CPIAUCSL",
           "us_openings": "JTSJOR", "us_hires": "JTSHIR", "us_quits": "JTSQUR", "us_ahe": "CES0500000003"}
 
@@ -120,3 +132,77 @@ FMP_GROUP = {
     "other": ["Personal Products & Services"],
 }
 INDUSTRY_GROUP = {ind: g for g, inds in FMP_GROUP.items() for ind in inds}
+
+
+def bls_wanted() -> list[tuple[str, list[str]]]:
+    """(stored name, candidate BLS ids): seasonally adjusted first, unadjusted JOLTS as the fallback."""
+    out = [(k, [v]) for k, v in BLS_TOTALS.items()]
+    for key, *_ in GROUPS:
+        ss, jo = BLS_GROUP[key]
+        out.append((f"{key}.us_jobs", [f"CES{ss}00000001"]))
+        for m, name in (("JOR", "openings"), ("HIR", "hires"), ("QUR", "quits")):
+            out.append((f"{key}.{name}", [f"JTS{jo}000000000{m}", f"JTU{jo}000000000{m}"]))
+        if key != "government":
+            out.append((f"{key}.ahe", [f"CES{ss}00000003"]))
+    return out
+
+
+def fetch_bls(ids: list[str]) -> dict[str, list[tuple[str, float]]]:
+    """Monthly values for each id. A free BLS_API_KEY lifts the limits (50 ids and 20 years a call,
+    500 calls a day); without one it is 25 ids, 10 years and 25 calls a day per address."""
+    key = os.environ.get("BLS_API_KEY")
+    per, years = (50, 19) if key else (25, 9)
+    end = dt.date.today().year
+    out: dict[str, list[tuple[str, float]]] = {}
+    for i in range(0, len(ids), per):
+        body = {"seriesid": ids[i:i + per], "startyear": str(end - years), "endyear": str(end)}
+        if key:
+            body["registrationkey"] = key
+        for attempt in range(3):
+            try:
+                r = requests.post(BLS_URL.format("v2" if key else "v1"), json=body, headers=UA, timeout=60)
+                d = r.json()
+                if d.get("status") != "REQUEST_SUCCEEDED":
+                    print(f"    BLS: {d.get('status')} {d.get('message')}")
+                    break
+                for sr in d["Results"]["series"]:
+                    pts = []
+                    for row in sr.get("data", []):
+                        if row["period"].startswith("M") and row["period"] != "M13":
+                            try:
+                                pts.append((f"{row['year']}-{row['period'][1:]}-01", float(row["value"])))
+                            except ValueError:
+                                pass
+                    if pts:
+                        out[sr["seriesID"]] = sorted(pts)
+                break
+            except (requests.RequestException, ValueError):
+                time.sleep(5 * (attempt + 1))
+    return out
+
+
+def fetch_all() -> tuple[dict[str, tuple[str, list[tuple[str, float]]]], list[str]]:
+    """Every series the dashboard reads: BLS first, FRED for anything BLS didn't return."""
+    got: dict[str, tuple[str, list[tuple[str, float]]]] = {}
+    wanted = bls_wanted()
+    first = fetch_bls([ids[0] for _, ids in wanted])
+    for name, ids in wanted:
+        if ids[0] in first:
+            got[name] = (ids[0], first[ids[0]])
+    retry = [(name, ids[1]) for name, ids in wanted if name not in got and len(ids) > 1]
+    if retry:
+        second = fetch_bls([i for _, i in retry])
+        for name, i in retry:
+            if i in second:
+                got[name] = (i, second[i])
+    for name, ids in wanted_fred_missing(got):
+        for fid in ids:
+            data = fetch(fid)
+            if data:
+                got[name] = (fid, data)
+                break
+    return got, [n for n, _ in wanted if n not in got]
+
+
+def wanted_fred_missing(got) -> list[tuple[str, list[str]]]:
+    return [(n, ids) for n, ids in wanted() if n not in got]

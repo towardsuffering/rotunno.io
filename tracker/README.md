@@ -25,7 +25,7 @@ Local output goes to `tracker/warehouse.duckdb` and `public/data/florida-tracker
 | `news` | Florida companies, last 7 days, 5 tickers per call | Nightly | ~1 per 5 companies |
 | `snapshots` | Per-company API responses: returns (nightly), TTM ratios and metrics, Piotroski and Altman scores, analyst targets and ratings, earnings (weekly), growth (every 2 weeks); Florida companies also get insider trades, rating changes, estimates, dividends and segments; Florida plus every US company worth $1B+ gets employee counts (monthly) | Rolling, within `SNAPSHOT_BUDGET` calls a night | ~9,000 |
 | `market` | Treasury rates, sector performance, earnings and dividend calendars, market movers | Nightly | 7 |
-| `labor` | Bureau of Labor Statistics series by industry group from FRED's public CSVs (no key): payroll jobs, JOLTS openings, hires and quits rates, average hourly earnings, CPI and unemployment | Nightly | 0 (no FMP calls) |
+| `labor` | Bureau of Labor Statistics series by industry group from the BLS public API (FRED's CSVs as fallback; optional `BLS_API_KEY` secret raises the daily limit): payroll jobs, JOLTS openings, hires and quits rates, average hourly earnings, CPI and unemployment | Nightly | 0 (no FMP calls) |
 | `export` | `companies.json`, `benchmark.json`, `company/<SYMBOL>.json`, `health.json`, `work.json` (industry groups: federal jobs, openings and pay beside the listed companies in each, with headcount change from `employee-count`) | Nightly | 0 |
 | `health` | Last runs succeeded, prices current, coverage thresholds; nonzero exit on failure | Nightly | 0 |
 

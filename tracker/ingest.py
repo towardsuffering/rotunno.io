@@ -470,27 +470,13 @@ def job_snapshots(con, fmp: FMP, budget: int = SNAPSHOT_BUDGET, only: list[str] 
 
 
 def job_labor(con, fmp=None) -> None:
-    """Federal jobs, openings, hires, quits and pay by industry group (FRED public CSVs, no FMP calls)."""
+    """Federal jobs, openings, hires, quits and pay by industry group (BLS API, FRED fallback; no FMP calls)."""
     with run_job(con, None, "labor") as stats:
-        rows, missing = [], []
-
-        def one(item):
-            name, ids = item
-            for fid in ids:
-                data = workmod.fetch(fid)
-                if data:
-                    return name, fid, data
-                time.sleep(0.5)
-            return name, None, None
-
-        with ThreadPoolExecutor(4) as pool:
-            for name, fid, data in pool.map(one, workmod.wanted()):
-                if not data:
-                    missing.append(name)
-                    continue
-                rows += [{"series": name, "fred_id": fid, "date": d, "value": v} for d, v in data]
+        got, missing = workmod.fetch_all()
+        rows = [{"series": name, "fred_id": sid, "date": d, "value": v}
+                for name, (sid, data) in got.items() for d, v in data]
         stats["rows"] = upsert(con, "labor_series", ["series", "fred_id", "date", "value"], rows)
-        print(f"    series: {len(workmod.wanted()) - len(missing)} read" + (f", missing: {', '.join(missing)}" if missing else ""))
+        print(f"    series: {len(got)} read" + (f", missing: {', '.join(missing)}" if missing else ""))
 
 
 MARKET_SOURCES = {

@@ -49,6 +49,7 @@ jobs:
         continue-on-error: true
         env:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}  # optional; raises the BLS daily limit
           TRACKER_EXPORT: ${{ runner.temp }}/out/florida-tracker
         run: python tracker/ingest.py nightly
 
