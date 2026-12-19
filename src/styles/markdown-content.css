@@ -258,3 +258,56 @@
 .markdown-content summary:not(:where(.not-content *)) p:only-child {
   display: inline;
 }
+
+/* one reading face for everything in the article except headings: body, captions, credits, tiles, tables */
+.markdown-content,
+.markdown-content :is(figcaption, figcaption *, th, td, span, div):not(:where(.not-content, .not-content *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) {
+  font-family: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+}
+.markdown-content :is(p, li, td):not(:where(.not-content, .not-content *)) {
+  font-size: 1.3125rem; /* 21px */
+  line-height: 1.75;
+}
+.markdown-content td:not(:where(.not-content *)) { font-size: 1.125rem; line-height: 1.55; }
+.dark .markdown-content {
+  --md-body: oklch(0.75 0.014 75);   /* warm gray, no blue tint */
+  --md-strong: oklch(0.78 0.014 75);
+}
+.dark
+  .markdown-content
+  :not(pre *, .admonition *, details *, blockquote *, span, a, strong, th, code, em, h1, h2, h3, h4, h5, h6):not(
+    :where(.not-content *)
+  ) {
+  color: var(--md-body);
+}
+.dark .markdown-content :is(strong, b, em, th):not(:where(.not-content *)) {
+  color: var(--md-strong);
+}
+.dark .markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+  color: oklch(0.8 0.014 75);
+}
+
+/* captions written as a paragraph that is only italics (chart and table notes):
+   upright, smaller, and muted rather than bright italic */
+.markdown-content p:has(> em:only-child) {
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+.markdown-content p:has(> em:only-child) > em {
+  font-style: normal;
+  color: var(--color-muted-foreground);
+}
+.dark .markdown-content p:has(> em:only-child) > em {
+  color: var(--md-body);
+}
+
+/* dark mode: captions, credits, and links use the same soft inks, never pure white.
+   Every pair here measures at least 7:1 (WCAG AAA) against the page and callout backgrounds. */
+.dark .markdown-content figcaption .caption,
+.dark .markdown-content a:not(:where(.not-content *)) {
+  color: var(--md-strong);
+}
+.dark .markdown-content figcaption .credit,
+.dark .markdown-content figcaption .credit a {
+  color: var(--md-body);
+}
