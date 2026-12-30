@@ -3,7 +3,7 @@ import { type FaqItem } from "../types/configDataTypes";
 export const faqData: FaqItem[] = [
   {
     question: "What kind of roles are you targeting?",
-    answer: `Analytics Engineer, BI Leader, and applied AI roles that put me in a seat with visibility into the whole operation, not just one team's slice of it:
+    answer: `AI/ML Engineer roles building financial intelligence, plus analytics engineering and BI leadership seats with visibility into the whole operation, not just one team's slice of it:
 <ul>
 <li>Analytical, business-strategy driven work: turning scattered, untrusted data into decisions people actually act on</li>
 <li>Enough scope to see how the entire company's operations connect, not a siloed dashboard for one department</li>

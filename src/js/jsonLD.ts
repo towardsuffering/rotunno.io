@@ -72,7 +72,7 @@ export default function jsonLDGenerator(props: JsonLDProps) {
       "@type": "Person",
       "name": "${siteData.author.name}",
       "alternateName": "Chris Rotunno",
-      "jobTitle": "Analytics Engineer",
+      "jobTitle": "AI/ML Engineer",
       "url": "${import.meta.env.SITE}",
       "image": "${import.meta.env.SITE}${siteData.defaultImage.src}",
       "address": { "@type": "PostalAddress", "addressLocality": "St. Augustine", "addressRegion": "FL", "addressCountry": "US" }

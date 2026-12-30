@@ -1,22 +1,23 @@
 ---
-import chris from "@images/chris-avatar.jpg";
+import chris from "@images/chris-avatar-2037.jpg";
 import { Image } from "astro:assets";
 
 import Badge from "../badge/Badge.astro";
 
-const badgeText = "Super Intelligence Leader";
-const preText = ", ten years on both sides of the dashboard, turning ";
-// Everything from "fragmented" onward explodes into shards; nothing before it does.
-const shardText = "fragmented tidbits into confidence.";
+const preText = "I help close it by structuring messy data, troubleshooting broken handoffs, and ";
+// Everything from "catching" onward explodes into shards; nothing before it does.
+const shardText = "catching patterns before they become problems.";
+// the one word that scales in instead of scattering
+const EMPHASIS = "patterns";
 
 // Deterministic scattered starting position for each character, so this
 // whole tail reads as shattered fragments that assemble into place as it
 // scrolls into view (and scatter back apart scrolling back out). Spaces are
 // kept as plain text (not spans) so word gaps and wrapping stay normal.
-// "confidence" gets its own treatment: it scales in from oversized down
+// the EMPHASIS word gets its own treatment: it scales in from oversized down
 // to normal instead of scattering/rotating like the rest of the shards.
-const confidenceStart = shardText.indexOf("confidence");
-const confidenceEnd = confidenceStart + "confidence".length;
+const confidenceStart = shardText.indexOf(EMPHASIS);
+const confidenceEnd = confidenceStart + EMPHASIS.length;
 
 const shardChars = shardText.split("").map((ch, i) => {
   const isConfidence = i >= confidenceStart && i < confidenceEnd;
@@ -50,12 +51,6 @@ const shardWords = shardChars.reduce<(typeof shardChars)[]>(
           <h3 class="text-foreground h2" translate="no">Christopher A. Rotunno</h3>
           <p translate="no" class="notranslate tw-headline text-lg font-heading font-semibold leading-snug md:text-2xl" style="color: #34d399;">
             <span class="typewriter-group"
-              ><span class="rounded-md px-1.5 py-0.5 whitespace-nowrap" style="background: #34d399; color: #0f172a;"
-                ><span class="tw-slice" data-text={badgeText} data-role="badge"
-                  ><span class="sr-only">{badgeText}</span
-                  ><span class="tw-slice-visible" aria-hidden="true"></span
-                  ></span
-                ></span
               ><span class="tw-slice" data-text={preText} data-role="pre"
                 ><span class="sr-only">{preText}</span
                 ><span class="tw-slice-visible" aria-hidden="true"></span
@@ -225,14 +220,13 @@ const shardWords = shardChars.reduce<(typeof shardChars)[]>(
       const shardEl = group.querySelector<HTMLElement>('[data-role="shard"]');
       const badgeVisible = badgeEl?.querySelector<HTMLElement>(".tw-slice-visible");
       const preVisible = preEl?.querySelector<HTMLElement>(".tw-slice-visible");
-      if (!badgeEl || !preEl || !shardEl || !badgeVisible || !preVisible) {
+      if (!preEl || !shardEl || !preVisible) {
         return;
       }
 
-      const badgeVisibleEl: HTMLElement = badgeVisible;
       const preVisibleEl: HTMLElement = preVisible;
 
-      const badgeText = badgeEl.dataset.text || "";
+      const badgeText = badgeEl?.dataset.text || "";
       const preText = preEl.dataset.text || "";
       const shardLetters = Array.from(shardEl.querySelectorAll<HTMLElement>(".tw-char"));
       const shardLen = parseInt(shardEl.dataset.length || "0", 10);
@@ -242,7 +236,7 @@ const shardWords = shardChars.reduce<(typeof shardChars)[]>(
       function update() {
         const rect = group.getBoundingClientRect();
         const vh = window.innerHeight;
-        // finish by mid-screen so the last word ("confidence") lands while it's still in easy view
+        // finish by mid-screen so the last word lands while it's still in easy view
         const startY = vh * 0.95;
         const endY = vh * 0.55;
         let progress = (startY - rect.top) / (startY - endY);
@@ -253,8 +247,10 @@ const shardWords = shardChars.reduce<(typeof shardChars)[]>(
 
         let r = revealed;
 
-        const badgeCount = Math.max(0, Math.min(badgeText.length, r));
-        badgeVisibleEl.textContent = badgeText.slice(0, badgeCount);
+        // optional lead-in pill (data-role="badge"); none at the moment
+        if (badgeVisible) {
+          badgeVisible.textContent = badgeText.slice(0, Math.max(0, Math.min(badgeText.length, r)));
+        }
         r -= badgeText.length;
 
         const preCount = Math.max(0, Math.min(preText.length, r));

@@ -5,9 +5,9 @@ const siteData: SiteDataProps = {
   name: "Christopher A. Rotunno",
   // Your website's title and description (meta fields)
   title:
-    "Christopher A. Rotunno | Analytics Engineer · Super Intelligence",
+    "Christopher A. Rotunno | AI/ML Engineer · Financial Intelligence",
   description:
-    "Analytics engineer turning fragmented tidbits into confidence: messy data structured, patterns caught early, and answers made plain with AI. Plain-English writing, notebooks anyone can run, and a daily Tidbit of the Day. Based in St. Augustine, FL.",
+    "AI/ML engineer building financial intelligence for organizations: machine learning that reads financial and operational data, flags risk early, and explains every answer in plain English. Notebooks anyone can run, and a daily Tidbit of the Day. Based in St. Augustine, FL.",
 
   // Your information for blog post purposes
   author: {

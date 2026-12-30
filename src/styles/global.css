@@ -243,3 +243,35 @@
   transform: none;
   filter: none;
 }
+
+/* long-form reading: a dark glass panel between the text and the animated backdrop, so posts read
+   cleanly on any screen. Nearly opaque, with a blur that softens whatever light passes behind it. */
+.reading-surface {
+  position: relative;
+  padding-bottom: 3rem;
+  border: 1px solid rgba(103, 232, 249, 0.1);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(6, 10, 28, 0.86), rgba(4, 7, 20, 0.9));
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(165, 243, 252, 0.06);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+/* phones: the panel runs nearly edge to edge with tighter corners, so the column keeps its width */
+@media (max-width: 767px) {
+  .reading-surface {
+    margin-inline: 6px;
+    border-radius: 14px;
+    padding-bottom: 2rem;
+  }
+}
+/* browsers without backdrop blur get a fully solid panel instead */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .reading-surface {
+    background: #060a1c;
+  }
+}
+/* body copy a step brighter than the default muted gray, for contrast on the panel */
+.reading-surface .markdown-content p:not(:where(.not-content, .not-content *)),
+.reading-surface .markdown-content li:not(:where(.not-content *)) {
+  color: rgba(226, 232, 245, 0.86);
+}

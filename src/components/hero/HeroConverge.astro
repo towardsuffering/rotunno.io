@@ -8,25 +8,25 @@ import { getLocaleFromUrl } from "@/js/localeUtils";
 import { formatDate } from "@/js/textUtils";
 import { getLocalizedRoute } from "@/js/translationUtils";
 
-// a faint star-chart grid behind the sky: declination arcs and right-ascension lines,
-// drawn around a center far below the view so they curve gently across it
-const GRID = (() => {
-  const cx = 800, cy = 2900;
-  const pt = (r: number, a: number) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
-  const arcs = [2200, 2340, 2480, 2620, 2760, 2900].map((r) => {
-    const a = Math.asin(900 / r);
-    const [x1, y1] = pt(r, -a), [x2, y2] = pt(r, a);
-    return `M${x1.toFixed(0)} ${y1.toFixed(0)}A${r} ${r} 0 0 1 ${x2.toFixed(0)} ${y2.toFixed(0)}`;
+// a holographic floor under the sky: rays fanning from a vanishing point, and cross lines that crowd
+// together toward the horizon, so the grid reads as a plane running off into the distance
+const HZ = 640; // the horizon, in viewBox units
+const FLOOR = (() => {
+  const vx = 800, vy = 560;
+  const rays = Array.from({ length: 27 }, (_, n) => {
+    const bx = 800 + (n - 13) * 150;
+    const t = (HZ - vy) / (1000 - vy);
+    return `M${(vx + (bx - vx) * t).toFixed(0)} ${HZ}L${bx} 1000`;
   });
-  const spokes = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((a) => {
-    const [x1, y1] = pt(2000, a), [x2, y2] = pt(3100, a);
-    return `M${x1.toFixed(0)} ${y1.toFixed(0)}L${x2.toFixed(0)} ${y2.toFixed(0)}`;
+  const rows = Array.from({ length: 10 }, (_, j) => {
+    const f = Math.pow((j + 1) / 10, 1.9);
+    return { y: +(HZ + (1000 - HZ) * f).toFixed(1), o: 0.05 + 0.17 * f };
   });
-  return [...arcs, ...spokes];
+  return { rays, rows };
 })();
 
-// Scroll-driven hero: the mission, the experience behind it (scattered points sort into the working world
-// they came from), the approach (how SI reaches them: the blog and Tidbit of the Day), and the outcome
+// Scroll-driven hero: the mission, the experience behind it (scattered data points sort into the working
+// world they came from), the architecture (they stack into a model's output), and the inference
 // (they spell "confidence").
 // next to the headline: the pinned post (featured: true), else the newest one
 const locale = getLocaleFromUrl(Astro.url);
@@ -34,9 +34,9 @@ const posts = await getAllPosts(locale);
 const lead = posts.find((p) => p.data.featured) ?? posts[0];
 
 const steps = [
-  { tag: "02 / Experience", title: "Ten years. Four industries.", body: "Inside financial and operational data teams. Out on the floor in retail, food service, and home improvement sales. Each role left a fragment: a spreadsheet, a closing shift, a handoff that broke. Put together, they show where the numbers and the work drift apart." },
-  { tag: "03 / Approach", title: "I connect the dots.", body: "Messy data gets structured. Patterns get caught before they become problems. Then super intelligence turns the answer into plain English: a blog post with a notebook anyone can run, or a daily Tidbit on LinkedIn." },
-  { tag: "04 / Outcome", title: "Confidence you can act on.", body: "The goal was never a prettier chart. It's the moment someone stops guessing and makes the call." },
+  { tag: "02 / Training data", title: "Ten years. Four industries.", body: "Inside financial and operational data teams: classifying SEC filings with NLP, supporting automated credit decisions. Out on the floor in retail, food service, and home improvement sales. Each role showed where the numbers and the work drift apart. That gap is what the models learn to close." },
+  { tag: "03 / Architecture", title: "Models that explain themselves.", body: "Messy ledgers become clean features. Models flag anomalies, forecast what comes next, and score risk. Then super intelligence turns each answer into plain English: a blog post with a notebook anyone can run, or a daily Tidbit on LinkedIn." },
+  { tag: "04 / Inference", title: "Confidence you can act on.", body: "The goal was never a prettier chart. It's the moment a finance team stops guessing and makes the call." },
 ];
 ---
 
@@ -46,11 +46,11 @@ const steps = [
          heavy constellation SVGs below; stacking is set by z-index, so it still draws on top -->
     <div class="converge__captions">
       <div class="converge__step converge__step--hero is-active" data-step="0">
-        <p class="converge__tag">01 / Analytics Engineer</p>
+        <p class="converge__tag">01 / AI/ML Engineer</p>
         <h1 class="converge__headline font-heading">
-          Turning fragmented tidbits <span class="converge__headline-si">into confidence.</span>
+          Financial intelligence, <span class="converge__headline-si">engineered.</span>
         </h1>
-        <p class="converge__why">I structure messy data, fix broken handoffs, and catch patterns before they become problems. Then I use super intelligence to make the answers plain for the people doing the work.</p>
+        <p class="converge__why">I build machine learning systems that read an organization's financial and operational data, flag risk before it turns into loss, and explain every answer in plain English to the people who make the call.</p>
         <div class="flex flex-wrap gap-4">
           <Button href="/blog" variant="primary" class="md:text-lg">
             <div class="flex items-center gap-2">
@@ -102,13 +102,26 @@ const steps = [
       }
     </div>
 
-    <!-- deep space: faint nebulae and the Milky Way band, behind everything -->
+    <!-- the deep field: faint cyan and violet light, and a diagonal band, behind everything -->
     <div class="converge__space" aria-hidden="true" data-sky></div>
-    <!-- thousands of tiny distant stars, painted once per size (see paintStarfield) -->
-    <div class="converge__stars" aria-hidden="true"></div>
-    <!-- star-chart grid, the faintest layer of the sky -->
+    <!-- a slow aurora of light, drifting -->
+    <div class="converge__aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <!-- the holographic floor, the faintest layer of the sky -->
     <svg class="converge__grid" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-sky>
-      {GRID.map((d) => <path d={d} />)}
+      <defs>
+        <linearGradient id="converge-ray" gradientUnits="userSpaceOnUse" x1="0" y1={HZ} x2="0" y2="1000">
+          <stop offset="0" stop-color="#67e8f9" stop-opacity="0" />
+          <stop offset="1" stop-color="#67e8f9" stop-opacity="0.22" />
+        </linearGradient>
+        <linearGradient id="converge-horizon" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#a78bfa" stop-opacity="0" />
+          <stop offset="0.5" stop-color="#67e8f9" stop-opacity="0.45" />
+          <stop offset="1" stop-color="#a78bfa" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      {FLOOR.rays.map((d) => <path d={d} fill="none" stroke="url(#converge-ray)" stroke-width="1" vector-effect="non-scaling-stroke" />)}
+      {FLOOR.rows.map((r) => <path d={`M0 ${r.y}L1600 ${r.y}`} fill="none" stroke="#67e8f9" stroke-opacity={r.o} stroke-width="1" vector-effect="non-scaling-stroke" />)}
+      <path d={`M0 ${HZ}L1600 ${HZ}`} fill="none" stroke="url(#converge-horizon)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
     </svg>
     <canvas id="converge-canvas" aria-hidden="true"></canvas>
 
@@ -116,8 +129,13 @@ const steps = [
       {[0, 1, 2, 3].map((i) => <span data-dot={i} class:list={{ "is-active": i === 0 }} />)}
     </div>
 
+    <div class="converge__hud" aria-hidden="true">
+      <span class="converge__hud-led"></span>
+      <span>FIN-INTEL CORE</span><span class="converge__hud-sep">/</span><span>ONLINE</span><span class="converge__hud-sep">/</span><span data-clock>00:00:00</span><span>&nbsp;UTC</span>
+    </div>
+
     <div class="converge__hint">
-      <p class="converge__hint-action" aria-hidden="true">Scroll <span>↓</span><span class="converge__hint-cursor"> &nbsp;·&nbsp; move your cursor to connect the dots</span></p>
+      <p class="converge__hint-action" aria-hidden="true">Scroll <span>↓</span><span class="converge__hint-cursor"> &nbsp;·&nbsp; move your cursor to focus the signal</span></p>
     </div>
   </div>
 </section>
@@ -126,7 +144,7 @@ const steps = [
   .converge {
     position: relative;
     height: 380vh;
-    background: radial-gradient(ellipse at 50% 0%, #0c1f3d 0%, #050d1c 55%, #02060e 100%);
+    background: radial-gradient(ellipse at 50% 0%, #0b1a3d 0%, #060a1e 55%, #03030c 100%);
     color: #e6f1ff;
     /* the hero's sky dissolves into the site-wide one behind it over its last stretch, instead of
        ending on a hard line; the pinned scene fades with it as it scrolls away */
@@ -157,10 +175,24 @@ const steps = [
   @media (min-width: 1024px) {
     .converge__step--hero::before,
     .converge__lead {
-      border: 1px solid rgba(165, 190, 219, 0.12);
-      border-radius: 28px;
-      background: linear-gradient(160deg, rgba(12, 26, 50, 0.42), rgba(4, 10, 22, 0.34));
-      box-shadow: 0 24px 70px -24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      /* a glass panel with HUD brackets at its corners */
+      --bk: rgba(103, 232, 249, 0.75);
+      border: 1px solid rgba(103, 232, 249, 0.14);
+      border-radius: 6px;
+      background:
+        linear-gradient(var(--bk), var(--bk)) top left / 22px 1.5px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) top left / 1.5px 22px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) top right / 22px 1.5px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) top right / 1.5px 22px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) bottom left / 22px 1.5px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) bottom left / 1.5px 22px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) bottom right / 22px 1.5px no-repeat,
+        linear-gradient(var(--bk), var(--bk)) bottom right / 1.5px 22px no-repeat,
+        linear-gradient(160deg, rgba(14, 22, 54, 0.5), rgba(5, 8, 24, 0.4));
+      box-shadow:
+        0 24px 70px -24px rgba(0, 0, 0, 0.5),
+        0 0 40px -18px rgba(34, 211, 238, 0.35),
+        inset 0 1px 0 rgba(165, 243, 252, 0.08);
       backdrop-filter: blur(1.5px);
       -webkit-backdrop-filter: blur(1.5px);
     }
@@ -189,7 +221,7 @@ const steps = [
     }
     .converge__lead:hover,
     .converge__lead:focus-visible {
-      border-color: rgba(52, 211, 153, 0.4);
+      border-color: rgba(34, 211, 238, 0.5);
     }
   }
   /* the post's illustration fills whatever height the text leaves */
@@ -197,7 +229,7 @@ const steps = [
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    border-bottom: 1px solid rgba(165, 190, 219, 0.1);
+    border-bottom: 1px solid rgba(103, 232, 249, 0.14);
   }
   .converge__lead-art {
     position: relative;
@@ -217,7 +249,7 @@ const steps = [
   .converge__lead:hover .converge__lead-art :global(svg) {
     transform: scale(1.03);
   }
-  /* a cover photo is toned to the page: its light and shadow, the sky's navy and teal; hover shows the original */
+  /* a cover photo is toned to the page: its light and shadow, the grid's indigo, cyan and violet; hover shows the original */
   .converge__lead-art--photo :global(img) {
     filter: grayscale(1) contrast(1.08) brightness(0.8);
   }
@@ -225,7 +257,7 @@ const steps = [
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(160deg, #1d3f73 0%, #12485a 60%, #1f6b5c 100%);
+    background: linear-gradient(160deg, #27246b 0%, #0e5a73 55%, #5b2a86 100%);
     mix-blend-mode: color;
     pointer-events: none;
     transition: opacity 0.5s ease;
@@ -247,7 +279,8 @@ const steps = [
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #34d399;
+    color: #22d3ee;
+    font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
   }
   .converge__lead-title {
     margin: 0 0 0.6rem;
@@ -275,10 +308,9 @@ const steps = [
     color: rgba(226, 234, 246, 0.9);
   }
   .converge__lead:hover .converge__lead-more {
-    color: #34d399;
+    color: #22d3ee;
   }
-  .converge__space,
-  .converge__stars {
+  .converge__space {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -286,45 +318,83 @@ const steps = [
   .converge__space {
     transition: opacity 0.3s linear;
     background:
-      /* teal nebula behind the signal, violet one low on the left */
-      radial-gradient(ellipse 38% 30% at 74% 42%, rgba(52, 211, 153, 0.07), transparent 70%),
-      radial-gradient(ellipse 30% 24% at 16% 82%, rgba(139, 92, 246, 0.07), transparent 70%),
-      radial-gradient(ellipse 26% 18% at 88% 12%, rgba(56, 189, 248, 0.05), transparent 70%),
-      /* the Milky Way: a soft diagonal band of light */
+      /* cyan light behind the model, violet low on the left, a touch of magenta up top */
+      radial-gradient(ellipse 38% 30% at 74% 42%, rgba(34, 211, 238, 0.08), transparent 70%),
+      radial-gradient(ellipse 30% 24% at 16% 82%, rgba(139, 92, 246, 0.09), transparent 70%),
+      radial-gradient(ellipse 26% 18% at 88% 12%, rgba(217, 70, 239, 0.05), transparent 70%),
+      /* the data stream: a soft diagonal band of light */
       linear-gradient(
         118deg,
         transparent 28%,
-        rgba(150, 175, 215, 0.035) 40%,
-        rgba(200, 212, 240, 0.075) 49%,
-        rgba(225, 215, 235, 0.06) 52%,
-        rgba(150, 175, 215, 0.035) 60%,
+        rgba(99, 102, 241, 0.035) 40%,
+        rgba(103, 232, 249, 0.06) 49%,
+        rgba(192, 132, 252, 0.05) 52%,
+        rgba(99, 102, 241, 0.035) 60%,
         transparent 72%
       );
   }
   @media (min-width: 768px) {
-    /* desktop: the deeper sky from the LinkedIn cover, richer nebulae and a brighter Milky Way */
+    /* desktop: a deeper field, richer glows and a brighter stream */
     .converge__space {
       background:
-        radial-gradient(ellipse 34% 34% at 74% 42%, rgba(52, 211, 153, 0.13), transparent 70%),
-        radial-gradient(ellipse 18% 20% at 82% 16%, rgba(45, 212, 191, 0.07), transparent 70%),
-        radial-gradient(ellipse 30% 30% at 12% 88%, rgba(139, 92, 246, 0.14), transparent 70%),
-        radial-gradient(ellipse 22% 22% at 34% 8%, rgba(99, 102, 241, 0.07), transparent 70%),
-        radial-gradient(ellipse 26% 22% at 94% 4%, rgba(56, 189, 248, 0.1), transparent 70%),
-        radial-gradient(ellipse 22% 20% at 56% 100%, rgba(168, 85, 247, 0.07), transparent 70%),
+        radial-gradient(ellipse 34% 34% at 74% 42%, rgba(34, 211, 238, 0.13), transparent 70%),
+        radial-gradient(ellipse 18% 20% at 82% 16%, rgba(45, 212, 191, 0.06), transparent 70%),
+        radial-gradient(ellipse 30% 30% at 12% 88%, rgba(139, 92, 246, 0.16), transparent 70%),
+        radial-gradient(ellipse 22% 22% at 34% 8%, rgba(99, 102, 241, 0.08), transparent 70%),
+        radial-gradient(ellipse 26% 22% at 94% 4%, rgba(217, 70, 239, 0.08), transparent 70%),
+        radial-gradient(ellipse 22% 20% at 56% 100%, rgba(34, 211, 238, 0.1), transparent 70%),
         linear-gradient(
           118deg,
           transparent 24%,
-          rgba(150, 175, 215, 0.055) 37%,
-          rgba(200, 212, 240, 0.11) 48%,
-          rgba(235, 220, 240, 0.095) 52%,
-          rgba(150, 175, 215, 0.055) 62%,
+          rgba(99, 102, 241, 0.05) 37%,
+          rgba(103, 232, 249, 0.09) 48%,
+          rgba(192, 132, 252, 0.08) 52%,
+          rgba(99, 102, 241, 0.05) 62%,
           transparent 74%
         );
     }
   }
-  .converge__stars {
-    background-size: 100% 100%;
-    opacity: 0.9;
+  /* three soft fields of light that drift slowly, an aurora behind the glass */
+  .converge__aurora {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .converge__aurora i {
+    position: absolute;
+    width: 60vmax;
+    height: 60vmax;
+    border-radius: 50%;
+    opacity: 0.5;
+    animation: converge-aurora 28s ease-in-out infinite alternate;
+  }
+  .converge__aurora i:nth-child(1) {
+    left: 40%;
+    top: -20%;
+    background: radial-gradient(closest-side, rgba(34, 211, 238, 0.16), transparent);
+  }
+  .converge__aurora i:nth-child(2) {
+    left: -15%;
+    top: 35%;
+    background: radial-gradient(closest-side, rgba(139, 92, 246, 0.18), transparent);
+    animation-duration: 34s;
+    animation-delay: -12s;
+  }
+  .converge__aurora i:nth-child(3) {
+    left: 65%;
+    top: 45%;
+    background: radial-gradient(closest-side, rgba(217, 70, 239, 0.1), transparent);
+    animation-duration: 40s;
+    animation-delay: -20s;
+  }
+  @keyframes converge-aurora {
+    to { transform: translate(-8vw, 6vh) scale(1.15); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .converge__aurora i {
+      animation: none;
+    }
   }
   .converge__grid {
     position: absolute;
@@ -334,13 +404,44 @@ const steps = [
     pointer-events: none;
     transition: opacity 0.3s linear;
   }
-  .converge__grid path {
-    fill: none;
-    stroke: #a5bedb;
-    stroke-opacity: 0.08;
-    stroke-width: 1;
-    stroke-dasharray: 2 6;
-    vector-effect: non-scaling-stroke;
+  /* a status readout in the corner, in line with the copy */
+  .converge__hud {
+    position: absolute;
+    z-index: 3;
+    bottom: 28px;
+    left: calc(max(0px, (100% - 86rem) / 2) + 16px + 48px);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    color: rgba(165, 243, 252, 0.55);
+    font-variant-numeric: tabular-nums;
+  }
+  .converge__hud-sep {
+    color: rgba(167, 139, 250, 0.6);
+  }
+  .converge__hud-led {
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    background: #22d3ee;
+    box-shadow: 0 0 8px 1px rgba(34, 211, 238, 0.8);
+    animation: converge-led 2.4s steps(2, jump-none) infinite;
+  }
+  @keyframes converge-led {
+    50% { opacity: 0.35; }
+  }
+  @media (max-width: 1023px) {
+    .converge__hud {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .converge__hud-led {
+      animation: none;
+    }
   }
   #converge-canvas {
     position: absolute;
@@ -385,12 +486,12 @@ const steps = [
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 24px rgba(120, 170, 255, 0.18));
+    filter: drop-shadow(0 2px 24px rgba(34, 211, 238, 0.2));
   }
   /* the second line, a size down so the headline reads as a statement, not a wall of type */
-  /* the payoff, in the same green as the confidence star */
+  /* the payoff, in the cyan-to-violet of the word the points spell at the end */
   .converge__headline-si {
-    background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+    background: linear-gradient(100deg, #a5f3fc 0%, #22d3ee 35%, #a78bfa 75%, #e879f9 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -426,10 +527,11 @@ const steps = [
     }
   }
   .converge__tag {
+    font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
     font-size: 0.75rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #34d399;
+    color: #22d3ee;
     font-weight: 600;
     margin-bottom: 0.75rem;
   }
@@ -454,23 +556,26 @@ const steps = [
     gap: 14px;
   }
   .converge__rail span {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: #2a3d57;
+    width: 3px;
+    height: 18px;
+    border-radius: 2px;
+    background: #26304f;
     transition: background 0.3s, transform 0.3s;
   }
   .converge__rail span.is-active {
-    background: #34d399;
-    transform: scale(1.5);
+    background: #22d3ee;
+    box-shadow: 0 0 10px 1px rgba(34, 211, 238, 0.7);
+    transform: scaleY(1.6);
   }
   .converge__hint {
     position: absolute;
     bottom: 28px;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 0.8rem;
-    color: #7f93ad;
+    font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: #7f8fb8;
     text-align: center;
     white-space: nowrap;
   }
@@ -536,32 +641,40 @@ const steps = [
 
 
 <script>
-  type Pt = { x: number; y: number };
-  type Particle = {
-    x: number; y: number; // rendered position
-    seed: number; // 0..1, staggers each particle's transition
-    phase: number; // drift phase for the chaos stage
-    group: number; // industry cluster
-    size: number;
+  // The hero's signal: light, not dots. Dozens of thin lines start as market noise, braid into the
+  // four industries, pass through a model and fan out into a forecast band, then tighten into one
+  // confident line. Scroll moves between those four states; the cursor focuses the lines around it.
+  type RGB = number[];
+  type Rect = { x: number; y: number; w: number; h: number };
+  type Strand = {
+    group: number; // industry lane
+    seed: number; // 0..1, staggers its move
+    phase: number;
+    rank: number; // -1..1, place within its lane
+    spread: number; // -1..1, place within the forecast band
+    base: number; // 0..1, height in the noise
+    noise: Float32Array; // its market-noise walk, -1..1
+    tint: RGB;
+    alpha: number;
   };
 
   const GROUPS = ["Financial Services", "Retail", "Food Service", "Home Improvement"];
-  const GROUP_COLORS = ["#38bdf8", "#a78bfa", "#f59e0b", "#34d399"];
-  // scattered points look like real stars: mostly blue-white, some hot blue, a few warm
-  const CHAOS_COLORS = ["#dbe7fb", "#c4d4ee", "#9fb3cf", "#7f93b0", "#b9cdf5", "#f4e6cc", "#f1d2ae"];
+  const GROUP_COLORS = ["#22d3ee", "#a78bfa", "#fbbf24", "#34d399"];
+  const NOISE_TINTS = ["#a5f3fc", "#67e8f9", "#7dd3fc", "#818cf8", "#c4b5fd", "#f0abfc"];
+  const MONO = 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace';
   const STAGES = 4;
 
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
   const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-  function hexToRgb(hex: string) {
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const hexToRgb = (hex: string): RGB => {
     const n = parseInt(hex.slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-  type RGB = number[];
+  };
   const mixRgb = (A: RGB, B: RGB, t: number): RGB => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)];
-  const css = (c: RGB) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
+  const CYAN = hexToRgb("#22d3ee"), VIOLET = hexToRgb("#a78bfa"), PINK = hexToRgb("#e879f9"), ICE = hexToRgb("#ecfeff");
 
   function init() {
     const section = document.getElementById("converge");
@@ -571,14 +684,6 @@ const steps = [
     const steps = [...section.querySelectorAll<HTMLElement>("[data-step]")];
     const dots = [...section.querySelectorAll<HTMLElement>("[data-dot]")];
     const hint = section.querySelector<HTMLElement>(".converge__hint-action");
-    const note = section.querySelector<HTMLElement>(".converge__hint-note");
-    // the disclaimer leaves entirely once the hero starts dissolving into the page below (its last 50vh)
-    const placeNote = () => {
-      if (!note) return;
-      const gone = section.getBoundingClientRect().bottom < window.innerHeight * 1.5;
-      note.style.opacity = gone ? "0" : "1";
-      note.style.visibility = gone ? "hidden" : "visible";
-    };
     const sky = [...section.querySelectorAll<HTMLElement>("[data-sky]")];
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // view transitions keep this script alive across pages; stop when the hero leaves
@@ -586,344 +691,125 @@ const steps = [
     const ac = new AbortController();
     const signal = ac.signal;
     document.addEventListener("astro:before-swap", () => { alive = false; ac.abort(); }, { once: true });
-    // once the hero has scrolled away, skip drawing without measuring the page every frame
     let onScreen = true;
     const io = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting));
     io.observe(section);
     signal.addEventListener("abort", () => io.disconnect());
-    placeNote();
-    window.addEventListener("scroll", placeNote, { passive: true, signal });
-    window.addEventListener("resize", placeNote, { signal });
 
     let W = 0, H = 0, dpr = 1, mobile = false;
-    let particles: Particle[] = [];
-    let targets: Pt[][] = []; // [stage][particle]
-    let colors: RGB[][] = [];
     const q = new URLSearchParams(location.search);
     const mouse = { x: Number(q.get("mx") ?? -9999), y: Number(q.get("my") ?? -9999) };
+    let captionsRight = 0, captionsBottom = 0, heroBottom = 0;
 
-    // the area the shapes are drawn in, leaving room for captions
-    function stage() {
+    // where the lines are drawn, clear of the captions; on phones the opening scene starts below the buttons
+    function stage(first = false): Rect {
       if (mobile) {
-        // below the tallest step's text, so the shapes never run into a caption
-        const y = Math.max(305, H * 0.4, captionsBottom + 34);
-        return { x: 16, y, w: W - 32, h: Math.max(200, H - y - 56) };
+        const y = Math.max(305, H * 0.4, captionsBottom + 34, first ? heroBottom + 28 : 0);
+        return { x: 16, y, w: W - 32, h: Math.max(160, H - y - 64) };
       }
-      // shapes start clear of the captions, which line up with the site name
       const left = Math.max(Math.min(W * 0.42, 560), captionsRight + 40);
-      return { x: left, y: H * 0.14, w: W - left - 80, h: H * 0.72 };
+      return { x: left, y: H * 0.16, w: W - left - 90, h: H * 0.68 };
     }
 
-    // constellation borders are walls: `inside` marks their shapes, `clear` adds a margin around them
-    let inside: Uint8Array | null = null;
-    let copyBox: { x0: number; y0: number; x1: number; y1: number } | null = null; // dots here fade (see draw)
-    let clear: Uint8Array | null = null;
-    const hit = (m: Uint8Array | null, x: number, y: number) =>
-      !!m && x >= 0 && y >= 0 && x < W && y < H && m[(y | 0) * W + (x | 0)] === 1;
+    let strands: Strand[] = [];
+    let M = 0; // points per line
+    let ys = new Float32Array(0); // rendered heights, strand by strand
+    let built = false;
 
-    function buildWall() {
-      const c = canvas!.getBoundingClientRect();
-      const off = document.createElement("canvas");
-      off.width = W; off.height = H;
-      const o = off.getContext("2d")!;
-      o.beginPath();
-      // the signal and every visible small constellation; hidden ones measure zero and are skipped
-      section!.querySelectorAll<SVGSVGElement>("svg[data-shape]").forEach((svg) => {
-        const r = svg.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        const data = JSON.parse(svg.dataset.shape!) as { viewBox: number[]; rings: number[][][] };
-        const [vx, vy, vw, vh] = data.viewBox;
-        // the svg scales its viewBox to fit, centered (preserveAspectRatio's default)
-        const k = Math.min(r.width / vw, r.height / vh);
-        const ox = r.left - c.left + (r.width - vw * k) / 2 - vx * k;
-        const oy = r.top - c.top + (r.height - vh * k) / 2 - vy * k;
-        for (const raw of data.rings) {
-          // same winding for every ring, so overlapping shapes add up instead of cancelling out
-          const area = raw.reduce((sum, [x, y], i) => {
-            const [nx, ny] = raw[(i + 1) % raw.length];
-            return sum + x * ny - nx * y;
-          }, 0);
-          const ring = area < 0 ? [...raw].reverse() : raw;
-          ring.forEach(([x, y], i) => (i ? o.lineTo : o.moveTo).call(o, ox + x * k, oy + y * k));
-          o.closePath();
-        }
-      });
-      // dots may pass behind the opening copy, faded there so the text stays clean (see draw):
-      // on a phone the copy covers most of the screen; on desktop the copy sits right on the sky
-      const copy = section!.querySelector<HTMLElement>(".converge__step--hero");
-      const cr = copy?.getBoundingClientRect();
-      copyBox = null;
-      if (cr && cr.width) {
-        const x0 = cr.left - c.left - 12, y0 = cr.top - c.top - 8;
-        copyBox = { x0, y0, x1: x0 + cr.width + 24, y1: y0 + cr.height + 16 };
-        // the lead post sits beside the copy (desktop), so the quiet box reaches across to it
-        const lr = copy!.querySelector<HTMLElement>(".converge__lead")?.getBoundingClientRect();
-        if (lr && lr.width) copyBox.x1 = Math.max(copyBox.x1, lr.right - c.left + 12);
-      }
-      const read = () => {
-        const d = o.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
-        for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 0 ? 1 : 0;
-        return m;
-      };
-      // "evenodd" would punch holes where shapes overlap, and so would opposite windings under the
-      // default rule, so fill with nonzero after making every subpath wind the same way (see below)
-      o.fill("nonzero");
-      inside = read();
-      o.lineWidth = 34; // drift and the cursor pocket never reach a border from here
-      o.lineJoin = "round";
-      o.stroke();
-      clear = read();
-    }
-
-    // thousands of faint background stars, thicker along the Milky Way band
-    function paintStarfield() {
-      const el = section!.querySelector<HTMLElement>(".converge__stars");
-      if (!el) return;
-      // seeded, so a repaint (a phone's address bar sliding) draws the same sky, not a new one
-      let seed = 20260917;
-      const rand = () => {
-        seed = (seed + 0x6d2b79f5) | 0;
-        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-      const sf = document.createElement("canvas");
-      sf.width = Math.round(W * dpr); sf.height = Math.round(H * dpr);
-      const g = sf.getContext("2d")!;
-      g.scale(dpr, dpr);
-      const temps = ["220,232,255", "200,218,255", "255,240,214", "255,226,190", "180,200,235"];
-      // band axis matches the CSS Milky Way (118deg): unit normal of the band through the center
-      const ang = ((118 - 90) * Math.PI) / 180, nx = Math.cos(ang), ny = Math.sin(ang);
-      const count = Math.round((W * H) / (mobile ? 1300 : 520)); // phones get a sparser sky
-      // the caption block (its active step) keeps a quieter patch of sky, so the copy stays crisp
-      const c = canvas!.getBoundingClientRect();
-      const step = section!.querySelector<HTMLElement>(".converge__step.is-active") ?? section!.querySelector<HTMLElement>(".converge__step");
-      const cr = step?.getBoundingClientRect();
-      const lr = step?.querySelector<HTMLElement>(".converge__lead")?.getBoundingClientRect();
-      const right = lr && lr.width ? Math.max(cr!.right, lr.right) : cr?.right ?? 0;
-      const quiet = cr ? { l: cr.left - c.left - 30, r: right - c.left + 30, t: cr.top - c.top - 30, b: cr.bottom - c.top + 30 } : null;
-      for (let i = 0; i < count; i++) {
-        const x = rand() * W, y = rand() * H;
-        const d = Math.abs((x - W / 2) * nx + (y - H / 2) * ny) / Math.max(W, H);
-        if (rand() > 0.35 + 0.65 * Math.exp(-((d / 0.12) ** 2))) continue; // denser near the band
-        if (hit(clear, x, y)) continue;
-        // desktop gets the cover's brighter sky: larger stars, and the biggest ones glow
-        const r = mobile
-          ? (rand() < 0.94 ? 0.25 + rand() * 0.45 : 0.7 + rand() * 0.5)
-          : (rand() < 0.94 ? 0.28 + rand() * 0.45 : 0.8 + rand() * 0.7);
-        // (desktop has no plate behind the copy, so its stars dim there too, a little less than a phone's)
-        const dim = quiet && x > quiet.l && x < quiet.r && y > quiet.t && y < quiet.b ? (mobile ? 0.12 : 0.4) : !mobile && y < 110 ? 0.45 : 1; // and the nav stays quiet on desktop
-        const col = temps[Math.floor(rand() * temps.length)];
-        const a = (mobile ? 0.15 + rand() * 0.5 : 0.18 + rand() * 0.5) * dim;
-        if (!mobile && r > 1.25) {
-          const gl = g.createRadialGradient(x, y, 0, x, y, r * 4);
-          gl.addColorStop(0, `rgba(${col},${(a * 0.35).toFixed(2)})`);
-          gl.addColorStop(1, `rgba(${col},0)`);
-          g.fillStyle = gl;
-          g.beginPath();
-          g.arc(x, y, r * 4, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = `rgba(${col},${a.toFixed(2)})`;
-        g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        g.fill();
-      }
-      // and a handful of bright flare stars out in the open sky, away from the copy
-      for (let i = 0, placed = 0; !mobile && placed < 7 && i < 200; i++) {
-        const x = rand() * W, y = rand() * H;
-        if (hit(clear, x, y) || y < 130 || y > H - 120 || (quiet && x > quiet.l - 40 && x < quiet.r + 40 && y > quiet.t - 40 && y < quiet.b + 40)) continue;
-        const sz = 3 + (placed % 3) * 1.6;
-        const gl = g.createRadialGradient(x, y, 0, x, y, sz * 3.2);
-        gl.addColorStop(0, "rgba(220,232,255,.5)");
-        gl.addColorStop(1, "rgba(220,232,255,0)");
-        g.fillStyle = gl;
-        g.beginPath();
-        g.arc(x, y, sz * 3.2, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "rgba(230,240,255,.5)";
-        g.lineWidth = 0.6;
-        g.beginPath();
-        g.moveTo(x - sz * 2, y); g.lineTo(x + sz * 2, y);
-        g.moveTo(x, y - sz * 2); g.lineTo(x, y + sz * 2);
-        g.stroke();
-        g.fillStyle = "#f4f8ff";
-        g.beginPath();
-        g.arc(x, y, 1.2 + (placed % 3) * 0.35, 0, Math.PI * 2);
-        g.fill();
-        placed++;
-      }
-      el.style.backgroundImage = `url(${sf.toDataURL("image/png")})`;
-    }
-
-    function scatterPoint(): Pt {
-      let pt = { x: Math.random() * W, y: Math.random() * H };
-      for (let tries = 0; tries < 30 && hit(clear, pt.x, pt.y); tries++) pt = { x: Math.random() * W, y: Math.random() * H };
-      return pt;
-    }
-
-    function chaosTargets(): Pt[] {
-      return particles.map(scatterPoint);
-    }
-
-    function clusterTargets(): Pt[] {
-      const s = stage();
-      const cols = mobile ? 2 : 4;
-      const rows = mobile ? 2 : 1;
-      const cw = s.w / cols, ch = s.h / rows;
-      const r = Math.min(cw, ch) * 0.32;
-      return particles.map((p) => {
-        const cx = s.x + cw * ((p.group % cols) + 0.5);
-        const cy = s.y + ch * (Math.floor(p.group / cols) + 0.45);
-        // sunflower spiral packing: dense, round, organic
-        const k = Math.random();
-        const a = p.seed * 2399.96;
-        return { x: cx + Math.cos(a) * r * Math.sqrt(k), y: cy + Math.sin(a) * r * Math.sqrt(k) };
-      });
-    }
-
-    function chartTargets(): Pt[] {
-      const s = stage();
-      const bars = mobile ? 8 : 12;
-      const gap = s.w / bars;
-      const bw = gap * 0.6;
-      const heights = Array.from({ length: bars }, (_, i) => 0.16 + 0.84 * Math.pow((i + 1) / bars, 1.4) - (i % 4 === 2 ? 0.06 : 0));
-      // pick a dot spacing so the bars hold every particle on a tidy grid
-      const area = heights.reduce((a, h) => a + bw * h * s.h * 0.9, 0);
-      const sp = Math.sqrt(area / particles.length);
-      const base = s.y + s.h * 0.95;
-      const out: Pt[] = [];
-      for (let b = 0; b < bars && out.length < particles.length; b++) {
-        const cols = Math.max(1, Math.floor(bw / sp));
-        const x0 = s.x + gap * b + (gap - (cols - 1) * sp) / 2;
-        const rows = Math.round((heights[b] * s.h * 0.9) / sp);
-        for (let r = 0; r < rows; r++)
-          for (let c = 0; c < cols; c++) out.push({ x: x0 + c * sp, y: base - r * sp });
-      }
-      // leftovers stack on top of the tallest bar's column
-      while (out.length < particles.length) out.push(out[out.length - 1 - Math.floor(Math.random() * 40)]);
-      out.length = particles.length;
-      return shuffle(out);
-    }
-
-    function wordTargets(): Pt[] {
-      const s = stage();
-      const off = document.createElement("canvas");
-      const ow = Math.max(1, Math.floor(s.w)), oh = Math.max(1, Math.floor(s.h));
-      off.width = ow; off.height = oh;
-      const o = off.getContext("2d")!;
-      const word = mobile ? "trusted." : "confidence.";
-      let size = oh * 0.5;
-      o.font = `900 ${size}px "Inter Variable", system-ui, sans-serif`;
-      size = Math.min(size, (size * ow * 0.96) / o.measureText(word).width);
-      o.font = `900 ${size}px "Inter Variable", system-ui, sans-serif`;
-      o.textAlign = "center";
-      o.textBaseline = "middle";
-      o.fillStyle = "#fff";
-      o.fillText(word, ow / 2, oh / 2);
-      const data = o.getImageData(0, 0, ow, oh).data;
-      let filled = 0;
-      for (let i = 3; i < data.length; i += 4) if (data[i] > 140) filled++;
-      // one grid point per particle, so the letters come out crisp
-      const sp = Math.max(2, Math.sqrt(filled / particles.length));
-      const pts: Pt[] = [];
-      for (let y = sp / 2; y < oh; y += sp)
-        for (let x = sp / 2; x < ow; x += sp)
-          if (data[(Math.floor(y) * ow + Math.floor(x)) * 4 + 3] > 140) pts.push({ x: s.x + x, y: s.y + y });
-      if (!pts.length) return chaosTargets();
-      shuffle(pts);
-      return particles.map((_, i) => pts[i % pts.length]);
-    }
-
-    function shuffle<T>(a: T[]) {
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    let builtWidth = -1, builtHeight = -1;
-    let captionsRight = 0; // right edge of the caption column, in canvas pixels
-    let captionsBottom = 0; // phones: bottom edge of the tallest scroll step's text, in canvas pixels
-    let labelY: number[] = []; // bottom edge of each formed cluster
-    // the build runs in short slices with a break between them, so the page stays responsive while the
-    // sky is set up (one long task here showed up as Lighthouse "blocking time" on slow phones);
-    // a newer build (a resize mid-way) cancels an older one at its next break
-    let buildRun = 0;
-    const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
-    async function build() {
-      const run = ++buildRun;
+    function build() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = canvas!.clientWidth;
       H = canvas!.clientHeight;
-      // in-app browsers (Facebook, LinkedIn) can lay the page out in a hidden or
-      // zero-size webview first; wait for a real viewport before building shapes
+      // in-app browsers can lay the page out at zero size first; wait for a real viewport
       if (W < 50 || H < 50) return;
       mobile = W < 768;
       canvas!.width = Math.round(W * dpr);
       canvas!.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      buildWall();
-      await nextTask();
-      if (run !== buildRun) return;
-      paintStarfield(); // after the walls, so no background star sits inside a constellation
-      // the map can move on resize; scattered points it now covers find a new spot
-      if (targets[0]) targets[0] = targets[0].map((t) => (hit(clear, t.x, t.y) ? scatterPoint() : t));
-      // a height-only resize (phone address bar sliding) keeps every point where it is
-      if (W === builtWidth && Math.abs(H - builtHeight) < 160) return;
-      builtWidth = -1; // draw() pauses while the points and targets are rebuilt
-      await nextTask();
-      if (run !== buildRun) return;
+      const c = canvas!.getBoundingClientRect();
       const cap = section!.querySelector<HTMLElement>(".converge__captions");
-      captionsRight = cap ? cap.getBoundingClientRect().right - canvas!.getBoundingClientRect().left : 0;
-      const canvasTop = canvas!.getBoundingClientRect().top;
-      captionsBottom = Math.max(
-        0,
-        ...[...section!.querySelectorAll<HTMLElement>(".converge__step:not(.converge__step--hero)")].map((el) => el.getBoundingClientRect().bottom - canvasTop),
-      );
+      captionsRight = cap ? cap.getBoundingClientRect().right - c.left : 0;
+      captionsBottom = Math.max(0, ...[...section!.querySelectorAll<HTMLElement>(".converge__step:not(.converge__step--hero)")].map((el) => el.getBoundingClientRect().bottom - c.top));
+      const hero = section!.querySelector<HTMLElement>(".converge__step--hero .flex-wrap");
+      heroBottom = hero ? hero.getBoundingClientRect().bottom - c.top : 0;
 
-      const count = mobile ? 800 : 2400;
-      if (particles.length !== count) {
-        particles = Array.from({ length: count }, (_, i) => ({
-          x: 0,
-          y: 0,
-          seed: Math.random(),
-          phase: Math.random() * Math.PI * 2,
-          group: i % GROUPS.length,
-          size: 1.1 + Math.random() * 1.1,
-        }));
+      const N = mobile ? 28 : 56;
+      const nextM = mobile ? 60 : 110;
+      if (strands.length !== N || M !== nextM) {
+        M = nextM;
+        const perLane = Math.ceil(N / GROUPS.length);
+        strands = Array.from({ length: N }, (_, i) => {
+          const noise = new Float32Array(M);
+          let v = 0, peak = 0.001;
+          for (let j = 0; j < M; j++) {
+            v += (Math.random() + Math.random() + Math.random() - 1.5) * 0.35;
+            noise[j] = v;
+          }
+          // take out the drift, so each walk wanders around its own height
+          const drift = noise[M - 1] / (M - 1);
+          for (let j = 0; j < M; j++) peak = Math.max(peak, Math.abs((noise[j] -= drift * j)));
+          for (let j = 0; j < M; j++) noise[j] /= peak;
+          return {
+            group: i % GROUPS.length,
+            seed: Math.random(),
+            phase: Math.random() * Math.PI * 2,
+            rank: perLane > 1 ? (Math.floor(i / GROUPS.length) / (perLane - 1)) * 2 - 1 : 0,
+            spread: (((i * 37) % N) / (N - 1)) * 2 - 1,
+            base: Math.random(),
+            noise,
+            tint: hexToRgb(NOISE_TINTS[Math.floor(Math.random() * NOISE_TINTS.length)]),
+            alpha: 0.22 + Math.random() * 0.33,
+          };
+        });
+        ys = new Float32Array(N * M);
+        built = false;
       }
-      const chaos = chaosTargets(), cluster = clusterTargets(), chart = chartTargets();
-      await nextTask();
-      if (run !== buildRun) return;
-      targets = [chaos, cluster, chart, wordTargets()];
-      labelY = GROUPS.map(() => 0);
-      particles.forEach((p, i) => (labelY[p.group] = Math.max(labelY[p.group], targets[1][i].y)));
-      const s = stage();
-      const lo = hexToRgb("#0ea5e9"), hi = hexToRgb("#7dd3fc");
-      colors = [
-        particles.map(() => hexToRgb(CHAOS_COLORS[Math.floor(Math.random() * CHAOS_COLORS.length)])),
-        particles.map((p) => hexToRgb(GROUP_COLORS[p.group])),
-        targets[2].map((t) => mixRgb(lo, hi, clamp01((s.y + s.h - t.y) / s.h))),
-        particles.map(() => hexToRgb(Math.random() < 0.85 ? "#34d399" : "#a7f3d0")),
-      ];
-      // start every point on its scattered spot, so nothing streaks across the screen on load
-      particles.forEach((p, i) => {
-        p.x = targets[0][i].x;
-        p.y = targets[0][i].y;
-      });
-      // last, so draw() only runs once every part is in place
-      builtWidth = W;
-      builtHeight = H;
+      if (!built) {
+        const S0 = stage(true);
+        strands.forEach((st, i) => {
+          for (let j = 0; j < M; j++) ys[i * M + j] = heightAt(0, st, j, j / (M - 1), 0, S0);
+        });
+      }
+      built = true;
     }
 
-    const forced = new URLSearchParams(location.search).get("p");
+    // the four states, as a height for point j (u = 0..1 along the line) of a strand
+    const FOCUS = 0.42; // where the model sits along the line, in stage 2
+    function laneY(st: Strand, u: number, t: number, S: Rect) {
+      const yc = S.y + S.h * (0.12 + st.group * 0.25);
+      const pinch = 0.5 + 0.5 * Math.cos(u * Math.PI * 3 + st.group);
+      return yc + st.rank * S.h * 0.05 * pinch + Math.sin(u * Math.PI * 2.4 + st.group * 1.7 + t * 0.5) * S.h * 0.03;
+    }
+    function heightAt(k: number, st: Strand, j: number, u: number, t: number, S: Rect): number {
+      if (k === 0) {
+        const y = S.y + S.h * (0.14 + 0.72 * st.base) + st.noise[j] * S.h * 0.2 + Math.sin(t * 0.7 + u * 9 + st.phase) * S.h * 0.012;
+        return Math.min(S.y + S.h, Math.max(S.y, y));
+      }
+      if (k === 1) return laneY(st, u, t, S);
+      if (k === 2) {
+        const yf = S.y + S.h * 0.5;
+        if (u < FOCUS) return lerp(laneY(st, u, t, S), yf + st.spread * 1.5, smooth(u / FOCUS));
+        const v = (u - FOCUS) / (1 - FOCUS);
+        return yf - S.h * 0.3 * Math.pow(v, 1.2) + Math.sin(v * Math.PI * 2 + t * 0.6) * S.h * 0.015 + st.spread * S.h * 0.2 * Math.pow(v, 0.9);
+      }
+      const rise = u * 0.35 + 0.65 * smooth(u);
+      return S.y + S.h * (0.8 - 0.6 * rise) + st.spread * (1.5 + 5 * (1 - u)) + Math.sin(u * 14 + t * 1.2 + st.phase) * 0.8;
+    }
+    // each state's colors along the line: start, middle, end
+    function colorsAt(k: number, st: Strand): RGB[] {
+      if (k === 0) return [st.tint, st.tint, st.tint];
+      const g = hexToRgb(GROUP_COLORS[st.group]);
+      if (k === 1) return [g, g, g];
+      if (k === 2) return [g, mixRgb(g, CYAN, 0.6), mixRgb(CYAN, VIOLET, (st.spread + 1) / 2)];
+      return [CYAN, VIOLET, PINK];
+    }
+    const alphaAt = (k: number, st: Strand) => (k === 0 ? st.alpha : k === 1 ? 0.62 : k === 2 ? 0.6 : 0.14 + 0.2 * (1 - Math.abs(st.spread)));
+
+    const forced = q.get("p");
     function progress() {
       if (forced !== null) return clamp01(parseFloat(forced));
       const r = section!.getBoundingClientRect();
-      const span = r.height - window.innerHeight;
-      return clamp01(-r.top / span);
+      return clamp01(-r.top / (r.height - window.innerHeight));
     }
 
     let lastActive = -1;
@@ -936,18 +822,16 @@ const steps = [
       if (alive) requestAnimationFrame(frame);
     }
 
+    const meanY = new Float32Array(200);
     function draw(time: number) {
-      if (builtWidth < 0) return;
-      if (!onScreen) return;
-      // each step holds fully formed for the outer 20% of its scroll range on each side,
-      // so the shape is in focus wherever a swipe happens to stop near it
+      if (!built || !onScreen) return;
+      // each state holds fully formed for the outer 20% of its scroll range on each side
       const raw = progress() * (STAGES - 1);
       const seg = Math.min(STAGES - 2, Math.floor(raw));
       const s = seg + clamp01((raw - seg - 0.2) / 0.6);
       const k = Math.min(STAGES - 2, Math.floor(s));
       const local = s - k;
       const active = Math.round(s);
-
       if (active !== lastActive) {
         steps.forEach((el, i) => el.classList.toggle("is-active", i === active));
         dots.forEach((el, i) => el.classList.toggle("is-active", i === active));
@@ -955,188 +839,211 @@ const steps = [
       }
       if (hint) hint.style.opacity = s < 0.15 ? "1" : "0";
       const mapAlpha = clamp01(1 - s * 2.5);
-      sky.forEach((el) => (el.style.opacity = String(mapAlpha)));
+      sky.forEach((el) => (el.style.opacity = String(0.35 + 0.65 * mapAlpha)));
 
       ctx.clearRect(0, 0, W, H);
-      const t = time / 1000;
+      const t = reduce ? 0 : time / 1000;
+      const S = stage(), S0 = stage(true);
+      const SA = k === 0 ? S0 : S, SB = S;
+      const spring = forced !== null || reduce ? 1 : 0.16;
+      const pullX = mobile ? 40 : 70, pullY = mobile ? 60 : 110;
+      // on desktop the opening lines run behind the lead post, so they stay faint until the scroll starts
+      const behind = mobile ? 1 : lerp(0.4, 1, clamp01(s * 2));
+      meanY.fill(0, 0, M);
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        // stagger: each particle starts and finishes its move at a slightly different moment
-        const lt = ease(clamp01((local - p.seed * 0.35) / 0.65));
-        const a = targets[k][i], b = targets[k + 1][i];
-        let tx = lerp(a.x, b.x, lt);
-        let ty = lerp(a.y, b.y, lt);
-
-        // chaos drift fades out as structure takes over
-        const drift = reduce ? 0 : (1 - clamp01(s)) * 14 + 0.3;
-        tx += Math.sin(t * 0.6 + p.phase) * drift;
-        ty += Math.cos(t * 0.5 + p.phase * 1.3) * drift;
-
-        // cursor clears a small pocket; the spring brings points back
-        const dx = tx - mouse.x, dy = ty - mouse.y;
-        const d2 = dx * dx + dy * dy;
-        const R = mobile ? 30 : 46;
-        if (d2 < R * R) {
-          const d = Math.sqrt(d2) || 1;
-          const f = (1 - d / R) * R * 0.9;
-          tx += (dx / d) * f;
-          ty += (dy / d) * f;
-        }
-
-        const spring = forced !== null || reduce ? 1 : 0.14;
-        const nx = p.x + (tx - p.x) * spring, ny = p.y + (ty - p.y) * spring;
-        // while the signal is on screen, no dot crosses its border; it waits at the edge instead
-        if (!(mapAlpha > 0.02 && hit(inside, nx, ny) && !hit(inside, p.x, p.y))) {
-          p.x = nx;
-          p.y = ny;
-        } else if (k === 0) {
-          // blocked at a border: rather than wait there (and pile up along the coast), head for a new open spot
-          targets[0][i] = scatterPoint();
-        }
-
-        frameColors[i] = mixRgb(colors[k][i], colors[k + 1][i], lt);
-      }
-
-      const linked = drawNetwork();
-
-      // while they're scattered stars, each one twinkles on its own rhythm; it fades out as they organize
-      const twinkle = reduce ? 0 : 0.45 * (1 - clamp01(s * 2));
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const on = linked.has(i);
-        let alpha = twinkle && !on ? 1 - twinkle * (0.5 + 0.5 * Math.sin(t * (1.2 + p.seed * 2.8) + p.phase * 4)) : 1;
-        // behind the opening copy a dot dims: barely there on a phone, softened on desktop so the type stays clean
-        if (copyBox && p.x > copyBox.x0 && p.x < copyBox.x1 && p.y > copyBox.y0 && p.y < copyBox.y1) {
-          const floor = mobile ? 0.08 : 0.35;
-          alpha *= floor + (1 - floor) * clamp01(s * 2);
-        }
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = css(on ? mixRgb(frameColors[i], WHITE, 0.65) : frameColors[i]);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineJoin = "round";
+      for (let i = 0; i < strands.length; i++) {
+        const st = strands[i];
         ctx.beginPath();
-        ctx.arc(p.x, p.y, on ? p.size + 1.2 : p.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      drawLabels(s);
-      drawMeteor(t, mapAlpha);
-    }
-
-    // hovering wires the points near the cursor into a network: edges to the cursor and between neighbours
-    const frameColors: RGB[] = [];
-    const WHITE: RGB = [255, 255, 255];
-    function drawNetwork() {
-      const linked = new Set<number>();
-      if (mouse.x < -999) return linked;
-      const reach = mobile ? 110 : 170;
-      const link = mobile ? 42 : 58;
-      // nearest nodes only, so dense shapes don't turn into a solid web
-      const cand: [number, number][] = [];
-      for (let i = 0; i < particles.length; i += 3) {
-        const p = particles[i];
-        const d2 = (p.x - mouse.x) ** 2 + (p.y - mouse.y) ** 2;
-        if (d2 < reach * reach) cand.push([d2, i]);
-      }
-      // nearest-first, thinned evenly so a dense shape gets a web spread across the whole reach
-      cand.sort((a, b) => a[0] - b[0]);
-      const every = Math.max(1, cand.length / 40);
-      const near: number[] = [];
-      for (let j = 0; j < cand.length; j += every) near.push(cand[Math.floor(j)][1]);
-      ctx.save();
-      ctx.lineWidth = 1;
-      for (let a = 0; a < near.length; a++) {
-        const pa = particles[near[a]];
-        const fa = 1 - Math.hypot(pa.x - mouse.x, pa.y - mouse.y) / reach;
-        let edges = 0;
-        linked.add(near[a]);
-        for (let b = a + 1; b < near.length && edges < 3; b++) {
-          const pb = particles[near[b]];
-          const d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
-          if (d > link) continue;
-          edges++;
-          ctx.strokeStyle = `rgba(52,211,153,${(0.95 * fa * (1 - d / link)).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(pa.x, pa.y);
-          ctx.lineTo(pb.x, pb.y);
-          ctx.stroke();
+        for (let j = 0; j < M; j++) {
+          const u = j / (M - 1);
+          // each line changes left to right, a wave sweeping along it
+          const lt = ease(clamp01((local - st.seed * 0.25 - u * 0.2) / 0.55));
+          const x = lerp(SA.x, SB.x, lt) + u * lerp(SA.w, SB.w, lt);
+          let ty = lerp(heightAt(k, st, j, u, t, SA), heightAt(k + 1, st, j, u, t, SB), lt);
+          // the cursor gathers the lines near it into focus
+          const dx = x - mouse.x, dy = mouse.y - ty;
+          ty += dy * 0.55 * Math.exp(-(dx * dx) / (2 * pullX * pullX) - (dy * dy) / (2 * pullY * pullY));
+          const n = i * M + j;
+          ys[n] += (ty - ys[n]) * spring;
+          meanY[j] += ys[n] / strands.length;
+          if (j) ctx.lineTo(x, ys[n]);
+          else ctx.moveTo(x, ys[n]);
         }
-        // the nearest points also connect straight to the cursor, the hub
-        if (fa > 0.35) {
-          ctx.strokeStyle = `rgba(167,243,208,${(0.45 * fa).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(mouse.x, mouse.y);
-          ctx.lineTo(pa.x, pa.y);
-          ctx.stroke();
+        const lc = ease(clamp01((local - st.seed * 0.25 - 0.1) / 0.55));
+        const A = colorsAt(k, st), B = colorsAt(k + 1, st);
+        const a = lerp(alphaAt(k, st), alphaAt(k + 1, st), lc) * behind;
+        const endA = k + lc >= 2 ? clamp01(k + lc - 2) : 0; // only the final line runs to its end at full strength
+        const x0 = lerp(SA.x, SB.x, lc), x1 = x0 + lerp(SA.w, SB.w, lc);
+        const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+        grad.addColorStop(0, rgba(mixRgb(A[0], B[0], lc), 0));
+        grad.addColorStop(0.1, rgba(mixRgb(A[0], B[0], lc), a));
+        grad.addColorStop(0.5, rgba(mixRgb(A[1], B[1], lc), a));
+        grad.addColorStop(0.9, rgba(mixRgb(A[2], B[2], lc), a));
+        grad.addColorStop(1, rgba(mixRgb(A[2], B[2], lc), a * endA));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = mobile ? 1 : 1.1;
+        ctx.stroke();
+
+        // a pulse of light travels along every third line: data on the move
+        if (!reduce && i % 3 === 0) {
+          const head = Math.floor(((t * 0.16 + st.seed) % 1) * (M - 1));
+          const tail = Math.max(0, head - (mobile ? 5 : 8));
+          if (head > 2) {
+            const g2 = ctx.createLinearGradient(S.x + (tail / (M - 1)) * S.w, 0, S.x + (head / (M - 1)) * S.w, 0);
+            g2.addColorStop(0, rgba(ICE, 0));
+            g2.addColorStop(1, rgba(ICE, 0.85 * a));
+            ctx.strokeStyle = g2;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let j = tail; j <= head; j++) {
+              const x = lerp(SA.x, SB.x, lc) + (j / (M - 1)) * lerp(SA.w, SB.w, lc);
+              if (j === tail) ctx.moveTo(x, ys[i * M + j]);
+              else ctx.lineTo(x, ys[i * M + j]);
+            }
+            ctx.stroke();
+          }
         }
       }
       ctx.restore();
-      return linked;
+
+      drawLanes(S, s);
+      drawModel(S, s, t);
+      drawPayoff(S, s, t);
+      drawCrosshair(S);
     }
 
-    // now and then a shooting star crosses the open sky (never through a constellation)
-    let meteor: { x: number; y: number; dx: number; dy: number; t0: number } | null = null;
-    let nextMeteor = -1;
-    const METEOR_LIFE = 0.9, METEOR_RUN = 380, METEOR_TAIL = 120;
-
-    function drawMeteor(t: number, alpha: number) {
-      if (reduce || forced !== null) return;
-      if (nextMeteor < 0) nextMeteor = t + 4 + Math.random() * 3; // the first one, a few seconds in
-      if (!meteor && t >= nextMeteor && alpha > 0.5) {
-        for (let tries = 0; tries < 12 && !meteor; tries++) {
-          const ang = ((18 + Math.random() * 16) * Math.PI) / 180;
-          const dir = Math.random() < 0.5 ? -1 : 1;
-          const c = { x: W * (0.15 + Math.random() * 0.7), y: H * (0.06 + Math.random() * 0.35), dx: Math.cos(ang) * dir, dy: Math.sin(ang), t0: t };
-          let ok = true;
-          for (let d = -METEOR_TAIL; d <= METEOR_RUN && ok; d += 8) ok = !hit(clear, c.x + c.dx * d, c.y + c.dy * d);
-          if (ok) meteor = c;
-        }
-        nextMeteor = t + (mobile ? 10 : 6) + Math.random() * 5; // desktop's wider sky sees them more often
-      }
-      if (!meteor) return;
-      const p = (t - meteor.t0) / METEOR_LIFE;
-      if (p >= 1) {
-        meteor = null;
-        return;
-      }
-      const run = METEOR_RUN * (1 - (1 - p) * (1 - p)); // fast start, easing out
-      const hx = meteor.x + meteor.dx * run, hy = meteor.y + meteor.dy * run;
-      const tail = METEOR_TAIL * Math.sin(Math.PI * Math.min(1, p * 1.4));
-      const a = Math.sin(Math.PI * p) * alpha;
-      const g = ctx.createLinearGradient(hx, hy, hx - meteor.dx * tail, hy - meteor.dy * tail);
-      g.addColorStop(0, `rgba(236,253,245,${(0.95 * a).toFixed(3)})`);
-      g.addColorStop(1, "rgba(236,253,245,0)");
+    // stage 1: each lane's name, at its left end
+    function drawLanes(S: Rect, s: number) {
+      const a = clamp01(1 - Math.abs(s - 1) * 2.2);
+      if (a <= 0) return;
       ctx.save();
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 1.6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(hx, hy);
-      ctx.lineTo(hx - meteor.dx * tail, hy - meteor.dy * tail);
-      ctx.stroke();
-      ctx.fillStyle = `rgba(236,253,245,${a.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(hx, hy, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawLabels(s: number) {
-      // industry labels fade in around the cluster stage only
-      const alpha = clamp01(1 - Math.abs(s - 1) * 2.2);
-      if (alpha <= 0) return;
-      const st = stage();
-      const cols = mobile ? 2 : 4;
-      const cw = st.w / cols;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.font = `600 ${mobile ? 11 : 13}px "Inter Variable", system-ui, sans-serif`;
-      ctx.textAlign = "center";
+      ctx.globalAlpha = a;
+      ctx.font = `600 ${mobile ? 10 : 11}px ${MONO}`;
+      ctx.textAlign = "left";
       GROUPS.forEach((g, i) => {
-        const cx = st.x + cw * ((i % cols) + 0.5);
+        const y = S.y + S.h * (0.12 + i * 0.25) - S.h * 0.05 - 14;
         ctx.fillStyle = GROUP_COLORS[i];
-        ctx.fillText(g.toUpperCase(), cx, labelY[i] + (mobile ? 27 : 30));
+        ctx.fillText(`${String(i + 1).padStart(2, "0")}  ${g.toUpperCase()}`, S.x + S.w * 0.06, y);
       });
+      ctx.restore();
+    }
+
+    // stage 2: the model the lanes pass through, a hexagonal lens that turns slowly
+    function drawModel(S: Rect, s: number, t: number) {
+      const a = clamp01(1 - Math.abs(s - 2) * 2.2);
+      if (a <= 0) return;
+      const x = S.x + S.w * FOCUS, y = S.y + S.h * 0.5, r = mobile ? 20 : 30;
+      ctx.save();
+      ctx.globalAlpha = a;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+      glow.addColorStop(0, "rgba(103,232,249,0.35)");
+      glow.addColorStop(1, "rgba(103,232,249,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+      for (const [rr, spin, col] of [[r, t * 0.4, "rgba(165,243,252,0.9)"], [r * 1.45, -t * 0.25, "rgba(167,139,250,0.55)"]] as [number, number, string][]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let n = 0; n <= 6; n++) {
+          const th = spin + (n * Math.PI) / 3;
+          if (n) ctx.lineTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr);
+          else ctx.moveTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr);
+        }
+        ctx.stroke();
+      }
+      ctx.font = `600 ${mobile ? 10 : 11}px ${MONO}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(165,243,252,0.85)";
+      ctx.fillText("MODEL", x, y + r * 1.45 + 22);
+      ctx.fillStyle = "rgba(196,181,253,0.7)";
+      ctx.textAlign = "left";
+      ctx.fillText("FORECAST BAND", S.x + S.w * 0.78, S.y + S.h * 0.06);
+      ctx.restore();
+    }
+
+    // stage 3: the line lands; a marker at its end, and the word
+    function drawPayoff(S: Rect, s: number, t: number) {
+      const a = clamp01((s - 2.4) / 0.5);
+      if (a <= 0 || !M) return;
+      const x = S.x + S.w, y = meanY[M - 1];
+      ctx.save();
+      ctx.globalAlpha = a;
+      // a soft wide glow under the line
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(103,232,249,0.08)";
+      ctx.lineWidth = mobile ? 8 : 14;
+      ctx.beginPath();
+      for (let j = 0; j < M; j++) {
+        const xx = S.x + (j / (M - 1)) * S.w;
+        if (j) ctx.lineTo(xx, meanY[j]);
+        else ctx.moveTo(xx, meanY[j]);
+      }
+      ctx.stroke();
+      ctx.globalCompositeOperation = "source-over";
+      const pulse = 1 + 0.25 * Math.sin(t * 2.4);
+      ctx.strokeStyle = "rgba(232,121,249,0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, 9 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#fdf4ff";
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      const size = mobile ? 30 : Math.min(64, S.w * 0.08);
+      ctx.font = `800 ${size}px "Inter Variable", system-ui, sans-serif`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "alphabetic";
+      const word = "confidence.";
+      const w = ctx.measureText(word).width;
+      const g = ctx.createLinearGradient(x - w, 0, x, 0);
+      g.addColorStop(0, "#a5f3fc");
+      g.addColorStop(0.45, "#22d3ee");
+      g.addColorStop(0.8, "#a78bfa");
+      g.addColorStop(1, "#e879f9");
+      ctx.fillStyle = g;
+      ctx.shadowColor = "rgba(34,211,238,0.35)";
+      ctx.shadowBlur = 24;
+      ctx.fillText(word, x, y - 34);
+      ctx.restore();
+    }
+
+    // the cursor carries a chart's crosshair, with a readout of how many lines it has in focus
+    function drawCrosshair(S: Rect) {
+      if (mouse.x < -999 || !M) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(165,243,252,0.28)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(mouse.x, S.y - 30);
+      ctx.lineTo(mouse.x, S.y + S.h + 30);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(165,243,252,0.8)";
+      ctx.beginPath();
+      ctx.moveTo(mouse.x - 10, mouse.y);
+      ctx.lineTo(mouse.x + 10, mouse.y);
+      ctx.stroke();
+      const j = Math.round(clamp01((mouse.x - S.x) / S.w) * (M - 1));
+      let near = 0;
+      for (let i = 0; i < strands.length; i++) if (Math.abs(ys[i * M + j] - mouse.y) < 24) near++;
+      const label = `SIGNAL ${String(near).padStart(2, "0")} / ${strands.length}`;
+      ctx.font = `600 10px ${MONO}`;
+      const w = ctx.measureText(label).width + 16;
+      const bx = Math.min(mouse.x + 14, W - w - 8), by = mouse.y - 30;
+      ctx.fillStyle = "rgba(6,10,28,0.8)";
+      ctx.strokeStyle = "rgba(103,232,249,0.4)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(165,243,252,0.95)";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, bx + 8, by + 10.5);
       ctx.restore();
     }
 
@@ -1149,21 +1056,17 @@ const steps = [
     canvas.addEventListener("pointerleave", () => { mouse.x = mouse.y = -9999; }, { signal });
 
     let resizeTimer: ReturnType<typeof setTimeout>;
-    window.addEventListener("resize", () => {
+    const queueBuild = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(build, 150);
-    }, { signal });
+    };
+    window.addEventListener("resize", queueBuild, { signal });
     // webviews don't always fire window resize when they're first shown
-    const ro = new ResizeObserver(() => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(build, 150);
-    });
+    const ro = new ResizeObserver(queueBuild);
     ro.observe(canvas);
     signal.addEventListener("abort", () => ro.disconnect());
 
     // Touch screens: each swipe moves exactly one step, however hard the fling.
-    // Inside the hero the page doesn't scroll natively; a swipe animates to the
-    // next (or previous) step, and a swipe past the last step leaves the hero.
     if (window.matchMedia("(pointer: coarse)").matches) {
       const stepY = (i: number) => {
         const top = section.getBoundingClientRect().top + window.scrollY;
@@ -1178,8 +1081,6 @@ const steps = [
       let startY = 0, owned = false, current = 0, moving = 0;
       window.addEventListener("touchstart", (e) => {
         startY = e.touches[0].clientY;
-        // only take over while the page is on (or between) the hero's steps
-        // (touches on the nav or an open menu keep their normal scrolling)
         owned = e.touches.length === 1 && section.contains(e.target as Node) && window.scrollY <= stepY(STAGES - 1) + 2;
         if (owned && performance.now() > moving) current = nearestStep();
       }, { passive: true, signal });
@@ -1192,16 +1093,21 @@ const steps = [
         const dy = startY - e.changedTouches[0].clientY;
         if (Math.abs(dy) < 24) return; // a tap, not a swipe
         current = Math.max(0, Math.min(STAGES, current + (dy > 0 ? 1 : -1)));
-        moving = performance.now() + 700; // swipes during the glide keep counting from its target
+        moving = performance.now() + 700;
         window.scrollTo({ top: stepY(current), behavior: reduce ? "auto" : "smooth" });
       }, { passive: true, signal });
     }
 
+    // the status readout's clock, once a second
+    const clock = section.querySelector<HTMLElement>("[data-clock]");
+    if (clock) {
+      const tick = () => (clock.textContent = new Date().toISOString().slice(11, 19));
+      tick();
+      const id = setInterval(tick, 1000);
+      signal.addEventListener("abort", () => clearInterval(id));
+    }
+
     build();
-    // fonts change the word's shape; rebuild once they're ready
-    document.fonts?.load('900 100px "Inter Variable"').then(() => {
-      if (alive && builtWidth > 0) targets[3] = wordTargets();
-    });
     requestAnimationFrame(frame);
   }
 
