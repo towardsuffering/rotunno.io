@@ -1,6 +1,6 @@
 /**
- * "Ask about Chris" assistant on the homepage. The model runs on Chris's own PC
- * (llama-server behind Tailscale Funnel); netlify/functions/chat.mts relays to it.
+ * "Ask about Chris" assistant on the homepage. An open model on Cloudflare
+ * Workers AI answers; netlify/functions/chat.mts relays to it.
  */
 import resume from "../data/resume/en/resume/index.json";
 import faqData from "./en/faqData.json";
@@ -89,7 +89,7 @@ Answers Chris has written himself:
 ${faq}
 
 Rules:
-- Answer only from the information above. If you don't know, say so and suggest contacting Chris through the contact form on this page.
+- Answer only from the information above. If you don't know, say so and tell the visitor they can reach Chris through the contact form on this page.
 - Keep answers short: two to four sentences, or a brief list.
 - Write plain text only: no markdown, asterisks, bold, or headings. For a list, start each line with "- ".
 - Refer to Chris in the third person. Never invent employers, dates, numbers, or credentials.

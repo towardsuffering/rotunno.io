@@ -1,14 +1,14 @@
 /**
- * "Ask about Chris" assistant API. Relays to a llama-server (OpenAI-compatible) running on
- * Chris's PC behind Tailscale Funnel, so the model's address and key never reach the browser.
+ * "Ask about Chris" assistant API. Relays to an open model on Cloudflare Workers AI (free daily
+ * allowance, resets at 00:00 UTC), so the account token never reaches the browser.
  *
- *   GET  /api/chat                          -> { online } (is the PC reachable?)
+ *   GET  /api/chat                          -> { online } (is the assistant set up?)
  *   POST /api/chat  { messages: [{ role, content }] }  -> streamed text of the reply
  *   POST /api/chat  { mode: "followups", messages }    -> { followups: string[] } (next questions to suggest)
  *
  * The system prompt lives in src/config/assistant.ts. Visitors are rate limited per IP.
- * Env vars: LLM_URL (Funnel origin, e.g. https://chris-pc.taild7c8aa.ts.net), LLM_API_KEY (llama-server --api-key),
- * LLM_MODEL (optional, sent as the model name).
+ * Env vars: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (Workers AI permission only),
+ * ASSISTANT_MODEL (optional, a Workers AI model id).
  */
 import { getStore } from "@netlify/blobs";
 import type { Config, Context } from "@netlify/functions";
@@ -51,23 +51,24 @@ const clean = (s: unknown, max: number) =>
     .slice(0, max);
 
 function upstream() {
-  const base = Netlify.env.get("LLM_URL")?.replace(/\/+$/, "");
-  const key = Netlify.env.get("LLM_API_KEY");
-  return base ? { base, headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) } } : null;
+  const account = Netlify.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim();
+  const token = Netlify.env.get("CLOUDFLARE_API_TOKEN")?.trim();
+  if (!account || !token) return null;
+  return (messages: { role: string; content: string }[], options: Record<string, unknown>, signal: AbortSignal) =>
+    fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        model: Netlify.env.get("ASSISTANT_MODEL") || "@cf/google/gemma-4-26b-a4b-it",
+        messages: [{ role: "system", content: ASSISTANT_SYSTEM_PROMPT }, ...messages],
+        chat_template_kwargs: { enable_thinking: false }, // answer straight away; thinking would use up the allowance
+        ...options,
+      }),
+      signal,
+    });
 }
 
-async function isOnline() {
-  const llm = upstream();
-  if (!llm) return false;
-  try {
-    const r = await fetch(`${llm.base}/health`, { headers: llm.headers, signal: AbortSignal.timeout(3000) });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-// turn llama-server's SSE stream into plain text chunks for the widget
+// turn the model's SSE stream into plain text chunks for the widget
 function relayText(body: ReadableStream<Uint8Array>) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -96,17 +97,11 @@ function relayText(body: ReadableStream<Uint8Array>) {
 // three short questions to offer after a reply; empty when the model can't help
 async function followups(llm: NonNullable<ReturnType<typeof upstream>>, messages: Message[]) {
   try {
-    const r = await fetch(`${llm.base}/v1/chat/completions`, {
-      method: "POST",
-      headers: llm.headers,
-      body: JSON.stringify({
-        model: Netlify.env.get("LLM_MODEL") ?? "minicpm-v",
-        messages: [{ role: "system", content: ASSISTANT_SYSTEM_PROMPT }, ...messages, { role: "user", content: ASSISTANT_FOLLOWUP_PROMPT }],
-        max_tokens: 80,
-        temperature: 0.7,
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
+    const r = await llm(
+      [...messages, { role: "user", content: ASSISTANT_FOLLOWUP_PROMPT }],
+      { max_completion_tokens: 80, temperature: 0.7 },
+      AbortSignal.timeout(20000),
+    );
     if (!r.ok) return [];
     const text = String((await r.json()).choices?.[0]?.message?.content ?? "");
     return text
@@ -120,7 +115,7 @@ async function followups(llm: NonNullable<ReturnType<typeof upstream>>, messages
 }
 
 export default async (req: Request, context: Context) => {
-  if (req.method === "GET") return json({ online: await isOnline() });
+  if (req.method === "GET") return json({ online: Boolean(upstream()) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const llm = upstream();
@@ -144,29 +139,26 @@ export default async (req: Request, context: Context) => {
   if (await rateLimited(ip, "chat", 20, 10 * 60 * 1000))
     return json({ error: "You're asking quickly. Try again in a few minutes." }, 429);
 
-  // fail fast when the PC is off; once the reply starts streaming the timer is cleared
+  // one visitor can't use up the day's free allowance
+  if (await rateLimited(ip, "chat-day", 40, 24 * 60 * 60 * 1000))
+    return json({ error: "That's the daily limit for one visitor. Use the contact form to reach Chris." }, 429);
+
+  // fail fast when the model doesn't answer; once the reply starts streaming the timer is cleared
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 20000);
   let r: Response;
   try {
-    r = await fetch(`${llm.base}/v1/chat/completions`, {
-      method: "POST",
-      headers: llm.headers,
-      body: JSON.stringify({
-        model: Netlify.env.get("LLM_MODEL") ?? "minicpm-v",
-        messages: [{ role: "system", content: ASSISTANT_SYSTEM_PROMPT }, ...messages],
-        stream: true,
-        max_tokens: 400,
-        temperature: 0.6,
-      }),
-      signal: abort.signal,
-    });
+    r = await llm(messages, { stream: true, max_completion_tokens: 400, temperature: 0.6 }, abort.signal);
   } catch {
     return json({ error: "The assistant is offline right now." }, 503);
   } finally {
     clearTimeout(timer);
   }
-  if (!r.ok || !r.body) return json({ error: r.status === 503 ? "The assistant is busy. Try again in a moment." : "The assistant is offline right now." }, 503);
+  if (r.status === 429) return json({ error: "The assistant is busy or has reached its limit for today. The contact form always works." }, 503);
+  if (!r.ok || !r.body) {
+    console.error("[chat] Workers AI", r.status, (await r.text().catch(() => "")).slice(0, 300));
+    return json({ error: "The assistant is offline right now." }, 503);
+  }
 
   return new Response(relayText(r.body), {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },

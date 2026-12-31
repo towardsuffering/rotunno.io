@@ -33,19 +33,13 @@ const showBlogPointer = Astro.url.pathname === "/";
 <div
   id="nav__container"
   class:list={[
-    "navbar--initial fixed top-0 left-0 z-30 flex w-full flex-col border-b transition-all duration-300",
+    "navbar--initial fixed top-0 left-0 z-30 flex w-full flex-col px-3 pt-3 transition-all duration-300",
     { dark: navStyle === "dark" },
     { "navbar--has-hero": transparentNav },
   ]}
 >
-  <!-- utility strip: language picker, desktop only -->
-  <div class="bg-background/80 border-b border-border/50 hidden md:block">
-    <div class="site-container flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-1.5 md:py-1 text-xs md:justify-end md:text-sm">
-      <TranslateSelect />
-    </div>
-  </div>
   <div class="mx-auto flex w-full">
-    <div class="site-container flex h-14 w-full items-center">
+    <div class="nav-capsule site-container flex h-14 w-full items-center">
       <header class="relative flex w-full items-center gap-2">
         <!-- home button / image -->
         <div class="nav-logo flex flex-auto justify-start">
@@ -58,10 +52,10 @@ const showBlogPointer = Astro.url.pathname === "/";
 
         <!-- desktop nav menu -->
         <div class="flex flex-auto justify-end">
-          <SiteSearch variant="desktop" class="my-auto hidden w-52 lg:block xl:w-64" />
+          <SiteSearch variant="desktop" class="my-auto hidden w-44 lg:block xl:w-60" />
 
           <nav class="my-auto hidden md:block">
-            <ul class="flex h-fit items-center px-4">
+            <ul class="flex h-fit items-center px-2 whitespace-nowrap xl:px-4">
               {
                 // if dropdown exists, setup the dropdown, otherwise it is just a link
                 navData.map((navItem) =>
@@ -105,9 +99,11 @@ const showBlogPointer = Astro.url.pathname === "/";
             </ul>
           </nav>
 
-          <Button variant="primary" class="my-auto hidden px-4 py-2 md:flex" href="https://calendly.com/chrisrotunno-_my2/30min" target="_blank" rel="noopener noreferrer">
+          <Button variant="secondary" class="my-auto hidden px-4 py-2 whitespace-nowrap md:flex" href="https://calendly.com/chrisrotunno-_my2/30min" target="_blank" rel="noopener noreferrer">
             Schedule a Call
           </Button>
+
+          <div class="my-auto ml-3 hidden xl:block"><TranslateSelect /></div>
 
           {locales.length > 1 && <LanguageSelect class="ml-4 hidden md:block" />}
 
@@ -128,18 +124,32 @@ const showBlogPointer = Astro.url.pathname === "/";
   @import "tailwindcss/theme" theme(reference);
   @import "@/styles/tailwind-theme.css" theme(reference);
 
-  .navbar--scrolled {
-    @apply bg-background border-b;
+  /* one floating capsule of glass, thicker once there is text moving behind it */
+  .nav-capsule {
+    border-radius: 999px;
+    padding-left: 1rem;
+    padding-right: 0.5rem;
+    background: rgba(255, 240, 222, 0.07);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.26);
+    transition: background-color 0.35s ease, box-shadow 0.35s ease;
+  }
+  .navbar--scrolled .nav-capsule,
+  :not(.navbar--has-hero) > div > .nav-capsule {
+    background: rgba(56, 27, 38, 0.84);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.26), 0 18px 40px -20px rgba(12, 4, 12, 0.8);
   }
 
-  .navbar--scrolled :global(.catchphrase) {
+  .navbar--scrolled :global(.catchphrase),
+  :not(.navbar--has-hero) > div :global(.catchphrase) {
     background: transparent !important;
-    color: var(--color-primary-accent);
+    color: #ffd49a;
     padding: 0;
   }
 
   .navbar--initial {
-    @apply border-b-transparent bg-transparent py-2;
+    @apply bg-transparent;
   }
 
   /* White text only when nav is transparent over a hero image */
@@ -149,7 +159,7 @@ const showBlogPointer = Astro.url.pathname === "/";
 
   /* over the dark hero photo the tagline stays bright sky blue in both themes */
   .navbar--has-hero.navbar--initial :global(.catchphrase) {
-    color: #38bdf8;
+    color: #ffd49a;
   }
 
   .navbar--has-hero.navbar--initial :global(.nav-logo a) {

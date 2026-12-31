@@ -55,9 +55,9 @@ const id = `site-search-${variant}`;
     gap: 0.5rem;
     height: 2.4rem;
     padding: 0 0.75rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid transparent;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-background) 85%, transparent);
+    background: rgba(255, 240, 222, 0.1);
     color: var(--color-foreground);
   }
   .search-field:focus-within {
@@ -72,6 +72,10 @@ const id = `site-search-${variant}`;
     font-size: 0.9rem;
     padding: 0;
     box-shadow: none;
+  }
+  .search-field input::placeholder {
+    color: rgba(255, 243, 226, 0.78);
+    opacity: 1;
   }
   .search-field input::-webkit-search-cancel-button {
     display: none;

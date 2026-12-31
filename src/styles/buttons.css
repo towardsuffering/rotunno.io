@@ -1,7 +1,7 @@
 /* buttons, 4 variants: "primary", "secondary", "outline", "ghost" */
 .button {
   @apply flex items-center justify-center px-6 py-2.5 text-center;
-  @apply text-primary-foreground flex w-fit min-w-[8rem] rounded-md;
+  @apply text-primary-foreground flex w-fit min-w-[8rem] rounded-full;
   @apply disabled:pointer-events-none;
   transition-property:
     color, background-color, border-color, text-decoration-color, fill, stroke, --tw-gradient-from,

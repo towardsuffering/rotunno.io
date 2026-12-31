@@ -4,6 +4,7 @@ import { Image } from "astro:assets";
 import { type CollectionEntry, getEntries } from "astro:content";
 
 import PostCover from "@/components/blog/PostCover.astro";
+import PostTools from "@/components/blog/PostTools.astro";
 import PostEngagement from "@/components/blog/PostEngagement.astro";
 import YouTubeEmbed from "@/components/blog/YouTubeEmbed.astro";
 import Button from "@/components/button/Button.astro";
@@ -112,6 +113,7 @@ const authorsData = await getEntries(authors);
           <div class="markdown-content">
             <slot />
           </div>
+          <PostTools minutes={readingTime} />
 
           {
             youtubeId && post.data.heroCredit && (

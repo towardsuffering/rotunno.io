@@ -1,0 +1,310 @@
+---
+// Ask the writing a question. A small language model runs in the browser (src/js/mind.ts), finds the
+// passage that answers it, and links straight to that sentence. Nothing loads until the field is used.
+interface Props {
+  suggestions?: string[];
+  class?: string;
+}
+const {
+  suggestions = ["Why do new hires quit?", "Will AI raise my power bill?", "Why did gas prices jump?"],
+  class: className,
+} = Astro.props as Props;
+---
+
+<search class:list={["askf", className]} data-askf>
+  <form class="askf__form" data-askf-form>
+    <label class="sr-only" for="askf-input">Ask a question about anything I've written</label>
+    <input id="askf-input" type="text" autocomplete="off" enterkeyhint="search" maxlength="200" placeholder="Ask anything I've written about" data-askf-input />
+    <button type="submit" aria-label="Find the answer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+    </button>
+  </form>
+  <div class="askf__starts" data-askf-starts>
+    {suggestions.map((s) => <button type="button">{s}</button>)}
+  </div>
+  <div class="askf__answer" aria-live="polite" data-askf-answer hidden></div>
+</search>
+
+<style is:global>
+  .askf {
+    display: block;
+  }
+  .askf__form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.45rem 0.45rem 0.45rem 1.6rem;
+    background: rgba(255, 244, 230, 0.13);
+    backdrop-filter: blur(22px) saturate(1.5);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 246, 232, 0.42),
+      inset 0 -1px 0 rgba(255, 246, 232, 0.1),
+      0 18px 50px -18px rgba(20, 8, 18, 0.65);
+    transition: background-color 0.3s ease;
+  }
+  .askf__form:focus-within {
+    background: rgba(255, 244, 230, 0.2);
+    outline: 2px solid #ffd08a;
+    outline-offset: 3px;
+  }
+  .askf__form input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    padding: 0.55rem 0;
+    background: none;
+    color: #fffaf2;
+    font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.3rem);
+    line-height: 1.4;
+    box-shadow: none;
+    outline: none;
+  }
+  .askf__form input::placeholder {
+    color: rgba(255, 243, 226, 0.84);
+    opacity: 1;
+  }
+  .askf__form button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: #ffc46f;
+    color: #351619;
+    transition: background-color 0.2s ease, scale 0.2s ease;
+  }
+  .askf__form button:hover {
+    background: #ffd694;
+    scale: 1.05;
+  }
+  .askf__form svg {
+    width: 1.35rem;
+  }
+  .askf__starts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.4rem;
+    margin-top: 1rem;
+    padding-left: 1.6rem;
+  }
+  .askf__starts button {
+    padding: 0.2rem 0;
+    color: #ffe9cc;
+    font-size: 0.925rem;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 208, 138, 0.45);
+    text-underline-offset: 0.3em;
+    text-shadow: 0 1px 10px rgba(30, 10, 20, 0.55);
+    transition: text-decoration-color 0.2s ease;
+  }
+  .askf__starts button:hover {
+    text-decoration-color: #ffd08a;
+  }
+  .askf__answer {
+    margin-top: 1rem;
+    border-radius: 28px;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    background: rgba(44, 20, 30, 0.8);
+    backdrop-filter: blur(26px) saturate(1.4);
+    -webkit-backdrop-filter: blur(26px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 246, 232, 0.28),
+      0 30px 70px -30px rgba(15, 5, 12, 0.8);
+    color: #f8eadb;
+    transition:
+      opacity 0.45s ease,
+      translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @starting-style {
+    .askf__answer {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+  .askf__quote {
+    margin: 0;
+    font-family: "Source Serif 4 Variable", Georgia, serif;
+    font-size: clamp(1.15rem, 1rem + 0.7vw, 1.5rem);
+    line-height: 1.42;
+    color: #fffaf2;
+    text-wrap: pretty;
+  }
+  .askf__from {
+    display: block;
+    margin-top: 1rem;
+    font-weight: 600;
+    color: #ffcf8a;
+  }
+  .askf__from:hover,
+  .askf__more a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .askf__more {
+    display: grid;
+    gap: 0.45rem;
+    margin: 1.25rem 0 0;
+    border-top: 1px solid rgba(255, 233, 204, 0.18);
+    padding: 1.1rem 0 0;
+    list-style: none;
+    font-size: 0.975rem;
+  }
+  .askf__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    margin: 1.25rem 0 0;
+    font-size: 0.875rem;
+    color: #dcc4b0;
+  }
+  .askf__note button {
+    font-weight: 600;
+    color: #ffcf8a;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .askf__form,
+    .askf__answer {
+      background: #3a1d28;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+</style>
+
+<script>
+  import { createSearch, type Hit, type Model, readModel } from "@/js/mind";
+
+  type Search = ReturnType<typeof createSearch>;
+  // kept across page changes, so each file downloads once per visit
+  let library: Promise<Search> | null = null;
+  let modelLoad: Promise<Model | null> | null = null;
+  let model: Model | null = null;
+
+  const ok = (r: Response) => (r.ok ? r : Promise.reject(new Error(String(r.status))));
+  function wake() {
+    library ??= fetch("/mind.json").then(ok).then((r) => r.json()).then(createSearch).catch((e) => {
+      library = null;
+      throw e;
+    });
+    // on a metered connection, matching words alone will do
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    modelLoad ??= saving
+      ? Promise.resolve(null)
+      : Promise.all([fetch("/mind/model.bin").then(ok).then((r) => r.arrayBuffer()), fetch("/mind/vocab.txt").then(ok).then((r) => r.text())])
+          .then(([bin, vocab]) => (model = readModel(bin, vocab)))
+          .catch(() => ((modelLoad = null), null));
+    return library;
+  }
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const link = (hit: Hit, className = "") => {
+    const a = el("a", className, hit.title);
+    a.href = `${hit.url}#say=${encodeURIComponent(hit.sentence.slice(0, 160))}`;
+    return a;
+  };
+
+  function init() {
+    document.querySelectorAll<HTMLElement>("[data-askf]:not([data-ready])").forEach((root) => {
+      root.dataset.ready = "1";
+      const input = root.querySelector<HTMLInputElement>("[data-askf-input]")!;
+      const answer = root.querySelector<HTMLElement>("[data-askf-answer]")!;
+      const starts = root.querySelector<HTMLElement>("[data-askf-starts]")!;
+      let turn = 0;
+
+      function show(question: string, hits: Hit[]) {
+        const good = hits.filter((h, i) => h.score > (i ? 0.36 : 0.32));
+        const note = el("p", "askf__note");
+        if (good.length) {
+          const [first, ...rest] = good;
+          const parts: Node[] = [el("blockquote", "askf__quote", first.sentence), link(first, "askf__from")];
+          if (rest.length) {
+            const list = el("ul", "askf__more");
+            rest.forEach((h) => {
+              const li = el("li");
+              li.append("Also in ", link(h));
+              list.append(li);
+            });
+            parts.push(list);
+          }
+          note.append(el("span", "", model ? "Quoted from my posts by a model running on your device." : "Quoted from my posts by matching your words."));
+          answer.replaceChildren(...parts, note);
+        } else {
+          note.append(el("span", "", "Try different words, or browse the blog."));
+          answer.replaceChildren(el("p", "askf__quote", "I haven't written about that yet."), note);
+        }
+        // the chat assistant is only on some pages
+        if (document.querySelector("[data-ask]")) {
+          const more = el("button", "", "Ask my assistant instead");
+          more.type = "button";
+          more.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ask:open", { detail: question })));
+          note.append(more);
+        }
+        answer.hidden = false;
+      }
+
+      async function run() {
+        const question = input.value.trim();
+        const mine = ++turn;
+        starts.hidden = question.length > 2;
+        if (question.length < 3) {
+          answer.hidden = true;
+          return;
+        }
+        try {
+          const search = await wake();
+          if (mine !== turn) return;
+          show(question, search(question, model));
+          if (!model && (await modelLoad) && mine === turn) show(question, search(question, model));
+        } catch {
+          if (mine !== turn) return;
+          answer.replaceChildren(el("p", "", "The search couldn't load. Check your connection and try again."));
+          answer.hidden = false;
+        }
+      }
+
+      let timer: ReturnType<typeof setTimeout>;
+      input.addEventListener("focus", () => wake().catch(() => {}), { once: true });
+      input.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(run, 180);
+      });
+      root.querySelector("[data-askf-form]")!.addEventListener("submit", (e) => {
+        e.preventDefault();
+        clearTimeout(timer);
+        run();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        input.value = "";
+        run();
+      });
+      starts.addEventListener("click", (e) => {
+        const button = (e.target as Element).closest("button");
+        if (!button) return;
+        input.value = button.textContent!.trim();
+        input.focus({ preventScroll: true });
+        run();
+      });
+      const preset = new URLSearchParams(location.search).get("ask");
+      if (preset) {
+        input.value = preset;
+        run();
+      }
+    });
+  }
+  init();
+  document.addEventListener("astro:page-load", init);
+</script>

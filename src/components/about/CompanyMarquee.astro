@@ -32,8 +32,8 @@ const companyChipStyles: Record<string, string> = {
 <section id="company-marquee-section" class="px-4 py-10 md:py-12">
   <div class="site-container">
     <div class="relative mx-auto max-w-5xl">
-      <!-- edges fade out with a mask, so the starfield behind shows through instead of a solid band -->
-      <div class="marquee-fade relative h-full overflow-x-hidden py-4">
+      <!-- the logos keep their own colors, so they ride on a light band; its ends fade into the water -->
+      <div class="marquee-fade relative h-full overflow-x-hidden bg-[#fff3e2]/90 py-5">
         <div class="company-marquee flex items-center gap-8">
           {
             [0, 1].map((i) => (
@@ -141,9 +141,9 @@ const companyChipStyles: Record<string, string> = {
   :global(html:not(.dark)) .logo-invert {
     filter: invert(1);
   }
-  /* In dark mode, show white as-is */
+  /* the white one turns dark on the light band */
   :global(html.dark) .logo-invert {
-    filter: none;
+    filter: invert(1);
   }
 </style>
 

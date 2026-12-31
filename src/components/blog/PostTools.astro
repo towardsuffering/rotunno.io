@@ -1,0 +1,222 @@
+---
+// Read a post your way: in full, skimmed (the first sentence of every paragraph), or out loud with the
+// sentence being spoken lit up. Also lands readers on the exact sentence an answer was quoted from (#say=).
+interface Props {
+  minutes: number; // the reading time shown at the top of the post
+}
+const { minutes } = Astro.props as Props;
+---
+
+<div class="ptools" data-ptools data-total={minutes}>
+  <div class="ptools__bar" role="group" aria-label="How to read this post">
+    <button type="button" aria-pressed="true" data-depth="full">Full <span data-minutes="full"></span></button>
+    <button type="button" aria-pressed="false" data-depth="skim">Skim <span data-minutes="skim"></span></button>
+    <button type="button" aria-pressed="false" data-listen hidden>Listen</button>
+  </div>
+</div>
+
+<style is:global>
+  .ptools {
+    position: sticky;
+    bottom: 1.1rem;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    margin-top: 2.5rem;
+    pointer-events: none;
+  }
+  .ptools__bar {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    border-radius: 999px;
+    padding: 0.35rem;
+    background: rgba(74, 38, 46, 0.88);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 232, 0.3), 0 16px 40px -14px rgba(10, 3, 8, 0.85);
+    pointer-events: auto;
+  }
+  .ptools button {
+    min-height: 2.6rem;
+    border-radius: 999px;
+    padding: 0 1.1rem;
+    color: #f8e6d3;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  .ptools button span {
+    font-weight: 450;
+  }
+  .ptools button:hover {
+    background: rgba(255, 233, 204, 0.12);
+  }
+  .ptools button[aria-pressed="true"] {
+    background: #ffcf87;
+    color: #351619;
+  }
+  /* how far through the post you are, drawn along the bar's lower edge as you scroll */
+  @supports (animation-timeline: scroll()) {
+    .ptools__bar::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: #ffcf87;
+      transform-origin: left;
+      animation: ptools-progress linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+  @keyframes ptools-progress {
+    from { scale: 0 1; }
+  }
+  .markdown-content[data-depth="skim"] .rest {
+    display: none;
+  }
+  .markdown-content[data-depth="skim"] p:has(> .rest) {
+    cursor: pointer;
+  }
+  .markdown-content[data-depth="skim"] p:has(> .rest)::after {
+    content: " \2026";
+    color: #ffcf87;
+  }
+  .markdown-content[data-depth="skim"] p.is-open .rest {
+    display: inline;
+  }
+  .markdown-content[data-depth="skim"] p.is-open::after {
+    content: "";
+  }
+  ::highlight(spoken),
+  ::highlight(quoted) {
+    background-color: #ffcf87;
+    color: #2a1016;
+  }
+</style>
+
+<script>
+  import { findText, sentences } from "@/js/mind";
+
+  const count = (s: string | null) => (s ?? "").split(/\s+/).filter(Boolean).length;
+  const light = (name: string, range: Range | null) => {
+    if (!("highlights" in CSS)) return;
+    if (range) CSS.highlights.set(name, new Highlight(range));
+    else CSS.highlights.delete(name);
+  };
+
+  // tuck everything after a paragraph's first sentence into a span that skimming hides
+  function split(p: HTMLElement) {
+    const text = p.textContent ?? "";
+    const first = sentences(text)[0];
+    if (!first || text.trim().length - first.length < 40) return;
+    const range = findText(p, first);
+    // only when that sentence was found whole
+    if (!range || range.toString().replace(/\s+/g, " ").trim().length < first.replace(/\s+/g, " ").length - 2) return;
+    range.collapse(false);
+    range.setEnd(p, p.childNodes.length);
+    const rest = document.createElement("span");
+    rest.className = "rest";
+    rest.append(range.extractContents());
+    p.append(rest);
+  }
+
+  function init() {
+    const tools = document.querySelector<HTMLElement>("[data-ptools]:not([data-ready])");
+    const article = document.querySelector<HTMLElement>(".markdown-content");
+    if (!tools || !article) return;
+    tools.dataset.ready = "1";
+    const life = new AbortController();
+    const { signal } = life;
+    const paragraphs = [...article.querySelectorAll<HTMLElement>("p")].filter((p) => !p.closest(".not-content, figure, table, blockquote, details") && !p.querySelector("img, iframe, svg"));
+    const full = count(article.textContent);
+    paragraphs.forEach(split);
+    const hidden = [...article.querySelectorAll(".rest")].reduce((n, r) => n + count(r.textContent), 0);
+    const total = Number(tools.dataset.total);
+    tools.querySelector("[data-minutes=full]")!.textContent = `${total} min`;
+    tools.querySelector("[data-minutes=skim]")!.textContent = `${Math.max(1, Math.round((total * (full - hidden)) / full))} min`;
+    const skim = tools.querySelector<HTMLElement>("[data-depth=skim]")!;
+    if (!hidden) skim.hidden = true;
+
+    function setDepth(depth: string) {
+      // hold the reader's place: whatever is at the top of the screen stays there
+      const anchor = [...article!.children].find((c) => c.getBoundingClientRect().bottom > 90);
+      const before = anchor?.getBoundingClientRect().top ?? 0;
+      article!.dataset.depth = depth;
+      if (anchor && before < innerHeight) scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: "instant" });
+      tools!.querySelectorAll<HTMLElement>("[data-depth]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.depth === depth)));
+    }
+    tools.addEventListener("click", (e) => {
+      const depth = (e.target as Element).closest<HTMLElement>("[data-depth]")?.dataset.depth;
+      if (depth) setDepth(depth);
+    }, { signal });
+    // in a skim, a tap on a paragraph opens the rest of it
+    article.addEventListener("click", (e) => {
+      if (article.dataset.depth !== "skim" || (e.target as Element).closest("a, button")) return;
+      const p = (e.target as Element).closest("p");
+      if (p?.querySelector(":scope > .rest")) p.classList.toggle("is-open");
+    }, { signal });
+
+    const listen = tools.querySelector<HTMLButtonElement>("[data-listen]")!;
+    let speaking = false, session = 0;
+    const stop = () => {
+      speaking = false;
+      session++;
+      speechSynthesis.cancel();
+      light("spoken", null);
+      listen.textContent = "Listen";
+      listen.setAttribute("aria-pressed", "false");
+    };
+    if ("speechSynthesis" in window) {
+      listen.hidden = false;
+      listen.addEventListener("click", () => {
+        if (speaking) return stop();
+        speaking = true;
+        const mine = ++session;
+        listen.textContent = "Stop";
+        listen.setAttribute("aria-pressed", "true");
+        const blocks = [...article.querySelectorAll<HTMLElement>("h2, h3, p, li")].filter((b) => b.offsetParent && !b.closest(".not-content, figure, table") && !b.querySelector("p"));
+        // from where the reader is, not from the top
+        const from = Math.max(0, blocks.findIndex((b) => b.getBoundingClientRect().bottom > 120));
+        const queue = blocks.slice(from).flatMap((b) => sentences(b.innerText).map((s) => ({ b, s })));
+        const next = () => {
+          if (mine !== session) return;
+          const item = queue.shift();
+          if (!item) return stop();
+          const range = findText(item.b, item.s);
+          light("spoken", range);
+          const box = range?.getBoundingClientRect();
+          if (box && (box.top < 110 || box.bottom > innerHeight - 130)) scrollBy({ top: box.top - innerHeight * 0.35, behavior: "smooth" });
+          const say = new SpeechSynthesisUtterance(item.s);
+          say.lang = "en-US";
+          say.onend = next;
+          say.onerror = () => mine === session && stop();
+          speechSynthesis.speak(say);
+        };
+        next();
+      }, { signal });
+      addEventListener("pagehide", stop, { signal });
+    }
+
+    const arrive = () => {
+      const said = new URLSearchParams(location.hash.slice(1)).get("say");
+      const range = said && findText(document.querySelector("article") ?? article, said);
+      if (!range) return;
+      light("quoted", range);
+      scrollTo({ top: range.getBoundingClientRect().top + scrollY - innerHeight * 0.36, behavior: "instant" });
+    };
+    // once now, and again when images above have taken their space
+    arrive();
+    if (document.readyState !== "complete") addEventListener("load", arrive, { once: true, signal });
+    addEventListener("hashchange", arrive, { signal });
+
+    document.addEventListener("astro:before-swap", () => {
+      if (speaking) stop();
+      light("quoted", null);
+      life.abort();
+    }, { once: true });
+  }
+  init();
+  document.addEventListener("astro:page-load", init);
+</script>

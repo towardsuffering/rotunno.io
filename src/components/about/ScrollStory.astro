@@ -1,0 +1,58 @@
+---
+// The background story, read by scrolling: each word lights up as it reaches the middle of the screen.
+// Pure CSS scroll-driven animation; browsers without it, and reduced motion, show the text fully lit.
+const parts = [
+  "Ten years. Four industries. Inside financial and operational data teams, and out on the floor in retail, food service, and home improvement sales.",
+  "Each role showed where the numbers and the work drift apart. That gap is what the models learn to close.",
+  "The goal was never a prettier chart. It's the moment a finance team stops guessing and makes the call.",
+];
+---
+
+<section class="story site-container py-24 md:py-40" aria-label="Background">
+  {
+    parts.map((p) => (
+      <p class="font-heading">
+        <span class="sr-only">{p}</span>
+        <span aria-hidden="true">{p.split(" ").map((w) => <><span class="w">{w}</span>{" "}</>)}</span>
+      </p>
+    ))
+  }
+</section>
+
+<style>
+  .story p {
+    max-width: 22em;
+    margin: 0 0 1em;
+    font-size: clamp(1.75rem, 1rem + 3vw, 3.5rem);
+    font-weight: 560;
+    line-height: 1.14;
+    letter-spacing: -0.032em;
+    color: #fff6ea;
+    text-wrap: pretty;
+  }
+  /* wide screens: the words keep to the open water beside the ice */
+  @media (min-width: 1024px) {
+    .story p {
+      max-width: min(17em, 48vw);
+      font-size: clamp(1.75rem, 0.5rem + 2.5vw, 3rem);
+    }
+  }
+  .story p:last-child {
+    margin-bottom: 0;
+    color: #ffcf87;
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .w {
+        display: inline-block;
+        animation: word-lit linear both;
+        animation-timeline: view(block);
+        animation-range: entry 100% cover 42%;
+      }
+    }
+  }
+  @keyframes word-lit {
+    from { opacity: 0.2; }
+    to { opacity: 1; }
+  }
+</style>

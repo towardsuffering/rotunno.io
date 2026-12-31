@@ -1,0 +1,132 @@
+---
+// The front page's opening: a statement over the water, and one thing to do, ask.
+import AskField from "@/components/ask/AskField.astro";
+import { getAllPosts } from "@/js/blogUtils";
+import { getLocaleFromUrl } from "@/js/localeUtils";
+import { getLocalizedRoute } from "@/js/translationUtils";
+
+const locale = getLocaleFromUrl(Astro.url);
+const posts = await getAllPosts(locale);
+const lead = posts.find((p) => p.data.featured) ?? posts[0];
+---
+
+<section class="hh" aria-label="Introduction" data-horizon-open>
+  <div class="site-container hh__in">
+    <div class="hh__copy">
+      <h1 class="hh__title font-heading">Financial intelligence, <span>engineered.</span></h1>
+      <p class="hh__why">
+        I build machine learning systems that read an organization's financial and operational data, flag risk before it turns into loss, and explain every answer in plain English.
+      </p>
+    </div>
+    <AskField class="hh__ask" />
+    <div class="hh__foot">
+      {lead && <a href={getLocalizedRoute(locale, `/blog/${lead.id}/`)}><span>{lead.data.featured ? "Featured" : "Newest"}</span> {lead.data.title}</a>}
+      <p data-sunline hidden></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hh {
+    display: grid;
+    min-height: 100svh;
+    padding: 7rem 0 1.75rem;
+  }
+  .hh__in {
+    display: grid;
+    grid-template-rows: 1fr auto auto;
+    width: 100%;
+  }
+  .hh__copy {
+    align-self: end;
+    padding-bottom: clamp(1.75rem, 4.5vh, 3.25rem);
+  }
+  .hh__title {
+    max-width: 11ch;
+    margin: 0;
+    font-size: clamp(2.85rem, min(1.1rem + 6.4vw, 15.5svh), 7.5rem);
+    font-weight: 620;
+    line-height: 0.93;
+    letter-spacing: -0.052em;
+    color: #fffaf2;
+    text-shadow: 0 2px 40px rgba(38, 14, 32, 0.45);
+    transition: font-size 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* an answer on screen takes the lead; the statement steps back */
+  .hh:has([data-askf-answer]:not([hidden])) .hh__title {
+    font-size: clamp(2.2rem, 1rem + 3vw, 3.75rem);
+  }
+  .hh:has([data-askf-answer]:not([hidden])) .hh__why {
+    display: none;
+  }
+  .hh__title span {
+    color: #ffcf87;
+  }
+  .hh__why {
+    max-width: 35rem;
+    margin: clamp(1rem, 2.6vh, 1.75rem) 0 0;
+    font-size: clamp(1.05rem, 0.96rem + 0.4vw, 1.25rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+    color: #fff1df;
+    text-shadow: 0 1px 14px rgba(38, 14, 32, 0.75);
+  }
+  .hh :global(.hh__ask) {
+    max-width: 44rem;
+  }
+  .hh__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin-top: clamp(1.75rem, 5vh, 3.5rem);
+    font-size: 0.95rem;
+    color: #f6dfc8;
+    text-shadow: 0 1px 10px rgba(30, 10, 20, 0.7);
+  }
+  .hh__foot span {
+    margin-right: 0.5rem;
+    color: #ffcf87;
+  }
+  .hh__foot a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+  .hh__foot p {
+    margin: 0;
+    padding-right: 4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  /* the letters settle out of the haze as the page opens */
+  @media (prefers-reduced-motion: no-preference) {
+    .hh__title {
+      animation: hh-settle 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes hh-settle {
+      from {
+        font-weight: 250;
+        letter-spacing: -0.015em;
+      }
+    }
+  }
+</style>
+
+<script>
+  import { solarElevation } from "@/js/sun";
+
+  // says out loud what the scene is doing: this is the actual light there, right now
+  function sunline() {
+    const line = document.querySelector<HTMLElement>("[data-sunline]");
+    if (!line) return;
+    const now = new Date();
+    const height = Math.round(solarElevation(now));
+    const time = now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+    const morning = Number(now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })) < 12;
+    const where = height > 0 ? `${height}° up` : height > -7 ? (morning ? "first light" : "last light") : "after dark";
+    line.textContent = `Lit by the sun over St. Augustine: ${time}, ${where}`;
+    line.hidden = false;
+  }
+  sunline();
+  document.addEventListener("astro:page-load", sunline);
+  setInterval(sunline, 60_000);
+</script>

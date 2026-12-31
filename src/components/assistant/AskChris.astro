@@ -25,7 +25,7 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
 
     <ol class="ask__log" aria-live="polite" data-ask-log>
       <li class="ask__msg ask__msg--bot">
-        Hi! I can answer questions about Chris's work, skills, and what he's looking for. Answers come from an open-source model running on his own PC.
+        Hi! I can answer questions about Chris's work, skills, and what he's looking for. Answers come from an open AI model and can be wrong, so check anything important with him.
       </li>
     </ol>
 
@@ -75,8 +75,8 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
     gap: 0.5rem;
     border-radius: 999px;
     padding: 0.7rem 1.1rem;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: #ffcf87;
+    color: #351619;
     font-size: 0.875rem;
     font-weight: 600;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
@@ -386,6 +386,13 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
     }
 
     toggle.addEventListener("click", () => open(panel.hidden));
+    // the question field on the page can hand a question over to the assistant
+    const handoff = new AbortController();
+    document.addEventListener("ask:open", (e) => {
+      open(true);
+      ask((e as CustomEvent<string>).detail);
+    }, { signal: handoff.signal });
+    document.addEventListener("astro:before-swap", () => handoff.abort(), { once: true });
     root.querySelector("[data-ask-close]")!.addEventListener("click", () => open(false));
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !panel.hidden) {

@@ -1,119 +1,117 @@
 ---
-import Button from "@/components/button/Button.astro";
-import PostCard from "@/components/post-card/PostCardMultiLink.astro";
-import { getAllPosts } from "@/js/blogUtils";
+// The newest posts as a curved wall you slide along: each cover turns to face you as it reaches the middle
+// (a scroll-driven animation on the sideways axis). Opening one grows its cover into the article.
+import PostCover from "@/components/blog/PostCover.astro";
+import { getAllPosts, getReadingTime } from "@/js/blogUtils";
 import { getLocaleFromUrl } from "@/js/localeUtils";
+import { postNotebookMinutes } from "@/js/notebookUtils";
+import { formatDate } from "@/js/textUtils";
 import { getLocalizedRoute } from "@/js/translationUtils";
 
 interface Props {
   count?: number;
 }
-
-const { count = 3 } = Astro.props as Props;
-
+const { count = 9 } = Astro.props as Props;
 const currLocale = getLocaleFromUrl(Astro.url);
 const posts = (await getAllPosts(currLocale)).slice(0, count);
 ---
 
-<section id="latest-posts" class="my-12 py-12">
-  <div class="site-container">
-    <div class="border-border flex flex-col gap-6 border-b pb-8 md:flex-row md:items-end md:justify-between">
-      <div class="max-w-2xl">
-        <p class="text-primary text-xs font-semibold tracking-[0.2em] uppercase">Insights</p>
-        <h2 class="h2 mt-3" data-reveal="pop">Latest from the blog</h2>
-        <p class="text-muted-foreground mt-3 md:text-lg">
-          Super intelligence in plain English, with notebooks you can run yourself.
-        </p>
-      </div>
-      <Button href={getLocalizedRoute(currLocale, "/blog")} variant="secondary" arrow="right" class="shrink-0">
-        View all posts
-      </Button>
-    </div>
-
-    <div class="mt-12 grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-      {
-        posts.map((post, idx) => (
-          <PostCard post={post} showDescription={true} class="lp-card" style={`--i: ${idx}`} />
-        ))
-      }
-    </div>
+<section id="latest-posts" class="scroll-mt-28 overflow-x-clip py-20 md:py-28">
+  <div class="site-container flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+    <h2 class="h2">Latest writing</h2>
+    <a href={getLocalizedRoute(currLocale, "/blog")} class="wall__all">All articles</a>
   </div>
+  <ul class="wall" tabindex="0" aria-label="Latest articles">
+    {
+      posts.map((post) => (
+        <li>
+          <a href={getLocalizedRoute(currLocale, `/blog/${post.id}/`)} class="wall__card">
+            <PostCover post={post} width={900} />
+            <h3 class="font-heading">{post.data.title}</h3>
+            <p>
+              {formatDate(post.data.pubDate, currLocale)}, {getReadingTime(post.body, postNotebookMinutes(post.filePath))} min
+            </p>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
 </section>
 
 <style>
-  /*
-   * Scroll-linked entrance and exit using native scroll-driven animations (no JS).
-   * Cards only move while entering or leaving the viewport and are fully at rest in between,
-   * and because progress is tied to scroll position it plays forward and in reverse.
-   * Browsers without support (or with reduced motion) simply show the cards as they are.
-   */
-  @supports (animation-timeline: view()) {
+  .wall__all {
+    color: #ffcf87;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 207, 135, 0.4);
+    text-underline-offset: 0.35em;
+  }
+  .wall__all:hover {
+    text-decoration-color: currentColor;
+  }
+  .wall {
+    --card: min(78vw, 34rem);
+    display: flex;
+    gap: clamp(1rem, 2vw, 2rem);
+    margin: 0;
+    padding: 2.75rem max(1rem, calc((100vw - 86rem) / 2 + 1rem)) 2rem;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: max(1rem, calc((100vw - 86rem) / 2 + 1rem));
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 207, 135, 0.45) transparent;
+    list-style: none;
+  }
+  .wall:focus-visible {
+    outline: 2px solid #ffd08a;
+    outline-offset: -4px;
+  }
+  .wall li {
+    flex: 0 0 var(--card);
+    scroll-snap-align: start;
+    perspective: 1100px;
+    view-timeline: --turn inline;
+  }
+  .wall__card {
+    display: block;
+  }
+  .wall__card :global(figure) {
+    border-radius: 24px;
+    box-shadow: 0 34px 60px -34px rgba(12, 4, 12, 0.9);
+  }
+  .wall__card :global(img),
+  .wall__card :global(svg) {
+    transition: scale 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .wall__card:hover :global(img),
+  .wall__card:hover :global(svg) {
+    scale: 1.04;
+  }
+  .wall__card h3 {
+    margin: 1.25rem 0 0;
+    font-size: clamp(1.15rem, 1rem + 0.6vw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .wall__card p {
+    margin: 0.5rem 0 0;
+    font-size: 0.925rem;
+    color: #dcc6b3;
+  }
+  @supports (animation-timeline: view(inline)) {
     @media (prefers-reduced-motion: no-preference) {
-      .lp-card {
-        view-timeline-name: --lp-card;
-        view-timeline-axis: block;
-        /* leaving the top of the screen: settle back gently */
-        animation: lp-leave linear both;
-        animation-timeline: --lp-card;
-        animation-range: exit 25% exit 100%;
-      }
-
-      /* photo: curtain-style unmask from the bottom, staggered left to right via --i */
-      .lp-card :global(figure) {
-        animation: lp-unmask cubic-bezier(0.22, 0.8, 0.24, 1) both;
-        animation-timeline: --lp-card;
-        animation-range: entry calc(var(--i) * 8%) cover calc(32% + var(--i) * 6%);
-      }
-      /* image settles from a slight zoom while it is revealed */
-      .lp-card :global(figure img),
-      .lp-card :global(figure svg) {
-        animation: lp-settle cubic-bezier(0.22, 0.8, 0.24, 1) both;
-        animation-timeline: --lp-card;
-        animation-range: entry calc(var(--i) * 8%) cover calc(40% + var(--i) * 6%);
-      }
-      /* text block follows the photo */
-      .lp-card > :global(div) {
-        animation: lp-rise cubic-bezier(0.22, 0.8, 0.24, 1) both;
-        animation-timeline: --lp-card;
-        animation-range: entry calc(30% + var(--i) * 8%) cover calc(42% + var(--i) * 6%);
+      .wall__card {
+        animation: wall-turn linear both;
+        animation-timeline: --turn;
       }
     }
   }
-
-  @keyframes lp-unmask {
-    from {
-      clip-path: inset(100% 0 0 0);
-    }
-    to {
-      clip-path: inset(0 0 0 0);
-    }
-  }
-  @keyframes lp-settle {
-    from {
-      scale: 1.18;
-    }
-    to {
-      scale: 1;
-    }
-  }
-  @keyframes lp-rise {
-    from {
-      opacity: 0;
-      translate: 0 28px;
-    }
-    to {
-      opacity: 1;
-      translate: 0 0;
-    }
-  }
-  @keyframes lp-leave {
-    from {
-      opacity: 1;
-      translate: 0 0;
-    }
-    to {
-      opacity: 0.35;
-      translate: 0 -24px;
-    }
+  @keyframes wall-turn {
+    0% { transform: translateZ(-160px) rotateY(-38deg); transform-origin: left center; }
+    34%, 72% { transform: none; }
+    100% { transform: translateZ(-160px) rotateY(38deg); transform-origin: right center; }
   }
 </style>
