@@ -1,84 +1,72 @@
 <!doctype html>
-<!-- Open Graph share image (1200x630), matching the site's night-sky hero.
-     Render: open this file in Chrome at 1200x630 (or headless --screenshot) and save as
-     public/images/og-social-vN.jpg (render at 2x with --force-device-scale-factor=2, downsample to 1200x630 with Lanczos, JPEG q95 with 4:4:4 color), then point siteData.defaultImage at it. -->
+<!-- Open Graph share image (1200x630), the site's 2037 look in the site's dusk palette (blue sky into terracotta and orange): the homepage
+     headline beside cream glass columns with one flagged in red, and a signal line that runs on into its forecast, over the grid floor and ribbons of light
+     (scripts/cyber-art.js). No stars, points or particles.
+     Render: Chrome headless at 1200x630 with --force-device-scale-factor=2, downsample to 1200x630 with Lanczos, save as
+     public/images/og-social-vN.jpg (JPEG q95, 4:4:4 color), then point siteData.defaultImage at it (en and fr).
+     Use a new N each time: social sites cache share images by URL. -->
 <html><head><meta charset="utf-8" />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet" />
 <style>
   html,body{margin:0;padding:0}
-  body{width:1200px;height:630px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#02060e}
+  body{width:1200px;height:630px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#5c1d17}
   #stage{position:relative;width:100%;height:100%;
     background:
-      radial-gradient(ellipse 26% 36% at 74% 30%, rgba(52,211,153,.15), transparent 70%),
-      radial-gradient(ellipse 22% 30% at 92% 92%, rgba(236,72,153,.12), transparent 70%),
-      radial-gradient(ellipse 26% 34% at 4% 98%, rgba(139,92,246,.2), transparent 70%),
-      radial-gradient(ellipse 22% 30% at 30% 4%, rgba(99,102,241,.1), transparent 70%),
-      radial-gradient(ellipse 24% 36% at 98% 2%, rgba(56,189,248,.14), transparent 70%),
-      linear-gradient(118deg, transparent 22%, rgba(150,175,215,.06) 36%, rgba(200,212,240,.13) 47%, rgba(235,220,240,.11) 52%, rgba(150,175,215,.06) 62%, transparent 74%),
-      radial-gradient(ellipse at 50% 0%, #0c1f3d 0%, #050d1c 55%, #02060e 100%);}
+      radial-gradient(ellipse 40% 60% at 2% 100%, rgba(214,72,62,.5), transparent 70%),
+      radial-gradient(ellipse 62% 95% at 88% 52%, rgba(255,190,92,.85), rgba(249,128,62,.5) 45%, transparent 78%),
+      radial-gradient(ellipse 34% 40% at 82% 104%, rgba(251,113,90,.4), transparent 70%),
+      linear-gradient(180deg, #2a3b6b 0%, #54344f 30%, #7a3634 62%, #7d3324 100%);}
   canvas,svg{position:absolute;inset:0}
-  /* the same frosted glass card that holds the copy on the site's hero */
-  .card{position:absolute;left:28px;top:34px;bottom:34px;width:700px;border:1px solid rgba(165,190,219,.16);border-radius:30px;
-    background:linear-gradient(160deg,rgba(12,26,50,.58),rgba(4,10,22,.48));box-shadow:0 24px 70px -24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
-  .text{position:absolute;left:76px;top:50%;transform:translateY(-50%);width:600px}
-  .name{font-size:27px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#34d399;margin-bottom:20px}
-  .head{margin:0;font-weight:800;font-size:80px;text-wrap:balance;line-height:.96;letter-spacing:-.035em;
-    background:linear-gradient(180deg,#fff 0%,#eef3fb 55%,#b9c6da 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-    filter:drop-shadow(0 2px 22px rgba(120,170,255,.2))}
-  .si{background:linear-gradient(180deg,#a7f3d0 0%,#34d399 100%);-webkit-background-clip:text;background-clip:text}
-  .why{margin:26px 0 14px;font-size:29px;line-height:1.3;font-weight:500;color:rgba(236,242,250,.92);letter-spacing:-.005em}
-  .sig{text-wrap:balance;font-size:33px;font-weight:800;letter-spacing:-.01em;color:#34d399;text-shadow:0 0 18px rgba(52,211,153,.35)}
-  .url{margin-top:22px;font-size:28px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#34d399;text-shadow:0 0 18px rgba(52,211,153,.35)}
+  .text{position:absolute;left:64px;top:50%;transform:translateY(-50%);width:680px}
+  .name{font-size:29px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#ffdf8f;margin-bottom:24px}
+  .head{margin:0;font-weight:900;font-size:100px;line-height:1;letter-spacing:-.045em;padding-bottom:.08em;
+    background:linear-gradient(180deg,#fff 0%,#fff7ea 55%,#f0d9bd 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 3px 30px rgba(70,15,5,.35))}
+  .si{background:linear-gradient(90deg,#ffe08a 0%,#ffb84d 100%);-webkit-background-clip:text;background-clip:text;padding-bottom:.12em}
+  .why{margin:20px 0 26px;font-size:31px;line-height:1.32;font-weight:500;color:rgba(255,243,228,.94)}
+  .foot{font-size:29px;font-weight:700;color:#fff}
+  .u{color:#ffd56b;font-weight:800}
 </style></head><body>
 <div id="stage">
   <canvas id="c"></canvas>
-  <div class="card"></div>
+  <svg id="art" viewBox="0 0 1200 630" width="1200" height="630" fill="none"></svg>
   <div class="text">
     <div class="name">Christopher A. Rotunno</div>
-    <h1 class="head">Turning fragmented tidbits <span class="si">into confidence.</span></h1>
-    <div class="why">Analytics engineer: messy data structured, patterns caught early, answers made plain.</div>
-    <div class="url">rotunno.ai</div>
+    <h1 class="head">Financial<br>intelligence,<br><span class="si">engineered.</span></h1>
+    <div class="why">Flag risk early. Explain every<br>answer in plain English.</div>
+    <div class="foot">AI/ML Engineer &nbsp;<span class="u">rotunno.ai</span></div>
   </div>
 </div>
-</div>
 <script>
-let seed=20261018;const rnd=()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
 const W=1200,H=630,dpr=2;
+const FLOOR={hz:400,vx:940,alpha:.28,ray:"amber",row:"coral"};
+const RIBBONS=[[95,40,.6,1.1,"amber",18,.42],[560,30,2.6,.9,"coral",18,.4]];
+const CLEAR={x0:40,x1:720,y0:60,y1:570};
 
-// starfield, quieter behind the copy card
-const cv=document.getElementById("c");cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+"px";cv.style.height=H+"px";
-const g=cv.getContext("2d");g.scale(dpr,dpr);
-const temps=["220,232,255","200,218,255","255,240,214","255,226,190","180,200,235"];
-for(let i=0;i<1300;i++){const x=rnd()*W,y=rnd()*H;
-  const band=Math.abs((x-W*.5)*Math.cos(.5)+(y-H/2)*Math.sin(.5)*1.6)/W; if(rnd()>.35+.65*Math.exp(-((band/.14)**2)))continue;
-  let a=.45+rnd()*.5; if(x<730&&y>34&&y<596)a*=.35;
-  const r=rnd()<.85?1+rnd()*.6:1.7+rnd()*1.1, col=temps[Math.floor(rnd()*temps.length)];
-  if(r>1.4){const gl=g.createRadialGradient(x,y,0,x,y,r*4);gl.addColorStop(0,`rgba(${col},${(a*.35).toFixed(2)})`);gl.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gl;g.beginPath();g.arc(x,y,r*4,0,Math.PI*2);g.fill()}
-  g.fillStyle=`rgba(${col},${a.toFixed(2)})`;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+// glass columns standing on the floor; the fourth is the one the model flags
+const BASE=530,BW=46,GAP=62,X0=750,FLAG=3;
+const tops=[430,392,408,452,350,300,248];
+const col=(x,y,c,top,a)=>`
+  <defs><linearGradient id="g${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity=".05"/></linearGradient></defs>
+  <path d="M${x+BW} ${y}l12 -9V${BASE-9}l-12 9Z" fill="${c}" fill-opacity=".13"/>
+  <path d="M${x} ${y}l12 -9h${BW}l-12 9Z" fill="${top}" fill-opacity=".6"/>
+  <rect x="${x}" y="${y}" width="${BW}" height="${BASE-y}" fill="url(#g${x})" stroke="${c}" stroke-opacity=".5"/>`;
+let s=tops.map((y,i)=>i===FLAG?col(X0+i*GAP,y,"#c81e3a","#ff9d9d",1):col(X0+i*GAP,y,"#fff0cf","#ffffff",.8)).join("");
 
-// a distant spiral galaxy in the open sky right of the card
-(function(cx,cy,R){g.save();g.translate(cx,cy);g.scale(1,.42);g.rotate(.5);g.globalCompositeOperation="lighter";
-  const glow=(x,y,r,c,a)=>{const gl=g.createRadialGradient(x,y,0,x,y,r);gl.addColorStop(0,`rgba(${c},${a})`);gl.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gl;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()};
-  glow(0,0,R,"170,200,255",.1);
-  for(let n=0;n<1600;n++){const arm=n%2,t=Math.pow(rnd(),.8)*3.4*Math.PI,r=Math.min(R*.95,R*.07*Math.exp(.24*t)),th=t+arm*Math.PI;
-    const sc=r*.2,gs=()=>(rnd()+rnd()+rnd()-1.5)/1.5;const x=r*Math.cos(th)+gs()*sc,y=r*Math.sin(th)+gs()*sc,f=1-r/R;
-    if(rnd()<.04)glow(x,y,2.5,"255,120,190",.35*f);else{g.fillStyle=`rgba(180,205,255,${((.25+rnd()*.55)*f).toFixed(2)})`;g.beginPath();g.arc(x,y,.4+rnd()*.7,0,Math.PI*2);g.fill()}}
-  glow(0,0,R*.4,"255,236,205",.55);glow(0,0,R*.14,"255,250,240",.9);g.restore()})(960,400,86);
-
-// a few bright foreground stars with flares, out in the open sky
-[[1170,60],[790,90],[1150,300],[860,560],[1160,590],[780,330],[1040,160]].forEach(([x,y],i)=>{
-  const s=3+(i%3)*1.6;const gl=g.createRadialGradient(x,y,0,x,y,s*3.2);gl.addColorStop(0,"rgba(220,232,255,.55)");gl.addColorStop(1,"rgba(220,232,255,0)");
-  g.fillStyle=gl;g.beginPath();g.arc(x,y,s*3.2,0,Math.PI*2);g.fill();
-  g.strokeStyle="rgba(230,240,255,.55)";g.lineWidth=.6;g.beginPath();g.moveTo(x-s*2,y);g.lineTo(x+s*2,y);g.moveTo(x,y-s*2);g.lineTo(x,y+s*2);g.stroke();
-  g.fillStyle="#f4f8ff";g.beginPath();g.arc(x,y,1.3+(i%3)*.35,0,Math.PI*2);g.fill()});
-
-// shooting stars, frozen mid-streak
-function meteor(x,y,ang,len){const dx=Math.cos(ang),dy=Math.sin(ang),tx=x-dx*len,ty=y-dy*len;
-  const lg=g.createLinearGradient(x,y,tx,ty);lg.addColorStop(0,"rgba(236,253,245,.95)");lg.addColorStop(.25,"rgba(167,243,208,.45)");lg.addColorStop(1,"rgba(236,253,245,0)");
-  g.save();g.strokeStyle=lg;g.lineCap="round";g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
-  const hg=g.createRadialGradient(x,y,0,x,y,9);hg.addColorStop(0,"rgba(236,253,245,.9)");hg.addColorStop(1,"rgba(236,253,245,0)");
-  g.fillStyle=hg;g.beginPath();g.arc(x,y,9,0,Math.PI*2);g.fill();g.fillStyle="#fff";g.beginPath();g.arc(x,y,1.8,0,Math.PI*2);g.fill();g.restore()}
-meteor(1080,90,Math.PI*.84,190);
-meteor(1150,560,Math.PI*.8,120);
-
-</script></body></html>
+// the signal: smooth through the column tops, then on into its forecast, with a widening range around it
+const P=tops.map((y,i)=>[X0+i*GAP+BW/2+4,y-58]);
+const curve=p=>p.slice(1).reduce((d,[x,y],i)=>{const [a,b]=p[i],m=(a+x)/2;return d+`C${m} ${b} ${m} ${y} ${x} ${y}`},`M${p[0]}`);
+const now=P[4],cone=`M${now}C${now[0]+60} ${now[1]-20} 1130 150 1200 70L1200 235C1130 250 ${now[0]+60} ${now[1]-5} ${now}Z`;
+const past=curve(P.slice(0,5)),next=`M${now}C${now[0]+60} ${now[1]-12} 1130 200 1200 150`;
+s+=`<defs>
+  <linearGradient id="cone" x1="${now[0]}" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#fff3d0" stop-opacity=".1"/><stop offset="1" stop-color="#fff3d0" stop-opacity=".5"/></linearGradient>
+  <filter id="b" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <path d="${cone}" fill="url(#cone)"/>
+  <path d="${past}" stroke="#ffe9b8" stroke-width="12" opacity=".6" filter="url(#b)"/>
+  <path d="${past}" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path d="${next}" stroke="#fbbf24" stroke-width="12" opacity=".5" filter="url(#b)"/>
+  <path d="${next}" stroke="#fffbe8" stroke-width="5" stroke-dasharray="16 10"/>`;
+document.getElementById("art").innerHTML=s;
+</script>
+<script src="cyber-art.js"></script>
+</body></html>

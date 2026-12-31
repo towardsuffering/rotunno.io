@@ -17,18 +17,18 @@
   --color-primary-900: oklch(0.391 0.090 241);
   --color-primary-950: oklch(0.293 0.066 241);
 
-  /* base colors — cool slate neutrals */
-  --color-base-50:  oklch(0.984 0.003 248);
-  --color-base-100: oklch(0.968 0.007 248);
-  --color-base-200: oklch(0.929 0.013 256);
-  --color-base-300: oklch(0.869 0.022 253);
-  --color-base-400: oklch(0.704 0.040 257);
-  --color-base-500: oklch(0.554 0.046 257);
-  --color-base-600: oklch(0.446 0.043 257);
-  --color-base-700: oklch(0.372 0.044 257);
-  --color-base-800: oklch(0.279 0.041 260);
-  --color-base-900: oklch(0.208 0.042 266);
-  --color-base-950: oklch(0.129 0.042 265);
+  /* base colors — warm neutrals */
+  --color-base-50:  oklch(0.984 0.003 75);
+  --color-base-100: oklch(0.968 0.007 75);
+  --color-base-200: oklch(0.929 0.013 72);
+  --color-base-300: oklch(0.869 0.022 68);
+  --color-base-400: oklch(0.704 0.030 62);
+  --color-base-500: oklch(0.554 0.030 50);
+  --color-base-600: oklch(0.446 0.030 40);
+  --color-base-700: oklch(0.372 0.030 32);
+  --color-base-800: oklch(0.279 0.030 26);
+  --color-base-900: oklch(0.208 0.030 22);
+  --color-base-950: oklch(0.129 0.030 20);
 
   /* other theme settings */
   --button-transition-properties:

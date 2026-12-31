@@ -1,43 +1,41 @@
 <!doctype html>
 <!-- Profile photo (1080x1080, shown as a circle) for LinkedIn and the site's About card (src/assets/images/chris-avatar-2037.jpg),
-     in the 2037 look: the headshot in a cyan-to-green ring of light over aurora glow, a grid floor and light ribbons
+     in the dusk look: the headshot in an amber-to-coral ring of light over a blue-to-orange sky, a grid floor and light ribbons
      (scripts/cyber-art.js). No stars or points. The headshot is toned down (brightness, highlights, a soft inner
      vignette) so the face doesn't glare on the dark site. Expects chris.jpg (src/assets/images/chris.jpg) next to this file.
      Render at 2x and downsample to 1080x1080 (Lanczos). -->
 <html><head><meta charset="utf-8" />
 <style>
   html,body{margin:0;padding:0}
-  body{width:1080px;height:1080px;overflow:hidden;background:#02030c}
+  body{width:1080px;height:1080px;overflow:hidden;background:#5c2b26}
   #stage{position:relative;width:100%;height:100%;
     background:
-      radial-gradient(ellipse 46% 40% at 88% 6%, rgba(34,211,238,.22), transparent 70%),
-      radial-gradient(ellipse 46% 40% at 6% 94%, rgba(139,92,246,.26), transparent 70%),
-      radial-gradient(ellipse 30% 26% at 94% 88%, rgba(217,70,239,.1), transparent 70%),
-      radial-gradient(ellipse 120% 90% at 50% 0%, #0a1233 0%, #050820 55%, #02030c 100%);}
+      radial-gradient(ellipse 70% 45% at 50% 98%, rgba(255,184,92,.75), rgba(246,122,62,.4) 50%, transparent 80%),
+      linear-gradient(180deg, #2a3b6b 0%, #4d3354 38%, #74383a 70%, #8a412d 100%);}
   canvas{position:absolute;inset:0}
-  .halo{position:absolute;left:60px;top:60px;width:960px;height:960px;border-radius:50%;
-    box-shadow:0 0 90px rgba(34,211,238,.28),0 0 40px rgba(52,211,153,.22)}
-  .photo{position:absolute;left:96px;top:96px;width:888px;height:888px;border-radius:50%;overflow:hidden;background:#0a1233}
+  .halo{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
+    box-shadow:0 0 90px rgba(255,170,80,.4),0 0 40px rgba(251,138,106,.3)}
+  .photo{position:absolute;left:96px;top:96px;width:888px;height:888px;border-radius:50%;overflow:hidden;background:#4d3354}
   /* square crop of the 3735x4969 headshot, face a little above center; toned down to sit on the dark site */
-  .photo img{position:absolute;width:1100px;left:-84px;top:-78px;filter:brightness(.8) contrast(1.08) saturate(.94)}
-  /* a cool shade on the light-gray studio backdrop and the edges, leaving the face itself natural */
+  .photo img{position:absolute;width:1100px;left:-84px;top:-78px;filter:brightness(.9) contrast(1.05)}
+  /* a warm shade on the light-gray studio backdrop and the edges, leaving the face itself natural */
   .photo::after{content:"";position:absolute;inset:0;
     background:
-      radial-gradient(circle at 50% 40%, transparent 26%, rgba(8,14,44,.4) 58%, rgba(4,8,30,.72) 100%),
-      linear-gradient(180deg, rgba(20,40,90,.18), rgba(10,18,50,.05) 45%, rgba(6,10,34,.3));
+      radial-gradient(circle at 50% 40%, transparent 26%, rgba(120,62,44,.42) 58%, rgba(84,36,34,.72) 100%),
+      linear-gradient(180deg, rgba(70,70,120,.16), rgba(120,60,40,.04) 45%, rgba(110,46,28,.28));
     mix-blend-mode:multiply}
-  /* the ring: a gradient band of light, cyan into green into sky */
+  /* the ring: a gradient band of light, gold into coral, with a stretch of sky blue */
   .ring{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
-    background:conic-gradient(from 210deg,#22d3ee,#34d399 30%,#38bdf8 55%,#8b5cf6 75%,#22d3ee);
+    background:conic-gradient(from 210deg,#ffd56b,#ffb04c 28%,#6fb3f2 50%,#fb8a6a 74%,#ffd56b);
     -webkit-mask:radial-gradient(circle,transparent 443px,#000 444px,#000 455px,transparent 456px);
             mask:radial-gradient(circle,transparent 443px,#000 444px,#000 455px,transparent 456px);
-    filter:drop-shadow(0 0 14px rgba(34,211,238,.6))}
+    filter:drop-shadow(0 0 14px rgba(255,170,80,.6))}
   /* a single bright arc on the ring, like light running along it */
   .arc{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
-    background:conic-gradient(from 20deg,transparent 0deg,rgba(220,255,250,.95) 22deg,transparent 46deg);
+    background:conic-gradient(from 20deg,transparent 0deg,rgba(255,248,230,.95) 22deg,transparent 46deg);
     -webkit-mask:radial-gradient(circle,transparent 442px,#000 443px,#000 456px,transparent 457px);
             mask:radial-gradient(circle,transparent 442px,#000 443px,#000 456px,transparent 457px);
-    filter:blur(1px) drop-shadow(0 0 10px rgba(167,243,208,.9))}
+    filter:blur(1px) drop-shadow(0 0 10px rgba(255,217,138,.9))}
 </style></head><body>
 <div id="stage">
   <canvas id="c"></canvas>
@@ -48,8 +46,8 @@
 </div>
 <script>
 const W=1080,H=1080,dpr=2;
-const FLOOR={hz:820,vx:540,alpha:.22};
-const RIBBONS=[[150,60,.4,.8,"cyan",14,.32],[930,50,2.2,.9,"violet",14,.36]];
+const FLOOR={hz:820,vx:540,alpha:.3,ray:"amber",row:"amber"};
+const RIBBONS=[[150,60,.4,.8,"amber",14,.32],[930,50,2.2,.9,"coral",14,.36]];
 const CLEAR=null;
 </script>
 <script src="cyber-art.js"></script>

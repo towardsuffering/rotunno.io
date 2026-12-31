@@ -1,5 +1,5 @@
 ---
-// the field of light behind every page. Slow aurora glows drift behind a perspective grid floor that
+// the field of light behind every page: a dusk sky, blue up top and warm toward the horizon. Slow aurora glows drift behind a perspective grid floor that
 // runs toward you as you scroll, and two faint ribbons of light flow across the view, turning with the
 // scroll. No points, no stars: lines, light and depth. The color deepens the further down you go.
 // (The hero paints its own scene on top, and dissolves into this one.)
@@ -19,7 +19,7 @@
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
-    background: radial-gradient(ellipse 120% 80% at 50% 0%, #0a1233 0%, #050820 50%, #02030c 100%);
+    background: linear-gradient(180deg, #202e57 0%, #382a48 42%, #47262f 72%, #5a2c26 100%);
   }
   .space__aurora,
   .space__depth,
@@ -37,32 +37,32 @@
   .space__aurora i:nth-child(1) {
     left: 45%;
     top: -35%;
-    background: radial-gradient(closest-side, rgba(34, 211, 238, 0.11), transparent);
+    background: radial-gradient(closest-side, rgba(251, 176, 76, 0.13), transparent);
   }
   .space__aurora i:nth-child(2) {
     left: -30%;
     top: 30%;
-    background: radial-gradient(closest-side, rgba(139, 92, 246, 0.14), transparent);
+    background: radial-gradient(closest-side, rgba(225, 90, 70, 0.14), transparent);
     animation-duration: 44s;
     animation-delay: -15s;
   }
   .space__aurora i:nth-child(3) {
     left: 55%;
     top: 55%;
-    background: radial-gradient(closest-side, rgba(217, 70, 239, 0.07), transparent);
+    background: radial-gradient(closest-side, rgba(244, 114, 110, 0.07), transparent);
     animation-duration: 52s;
     animation-delay: -30s;
   }
   @keyframes space-aurora {
     to { transform: translate(-10vw, 8vh) scale(1.2); }
   }
-  /* deeper down: richer violet and cyan, faded in with scroll depth (see update) */
+  /* deeper down: richer ember and amber, faded in with scroll depth (see update) */
   .space__depth {
     opacity: 0;
     background:
-      radial-gradient(ellipse 60% 45% at 20% 30%, rgba(124, 58, 237, 0.14), transparent 70%),
-      radial-gradient(ellipse 55% 40% at 85% 75%, rgba(6, 182, 212, 0.11), transparent 70%),
-      linear-gradient(180deg, rgba(10, 6, 30, 0.3), rgba(4, 2, 18, 0.45));
+      radial-gradient(ellipse 60% 45% at 20% 30%, rgba(225, 90, 70, 0.16), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 85% 75%, rgba(251, 176, 76, 0.13), transparent 70%),
+      linear-gradient(180deg, rgba(48, 24, 30, 0.3), rgba(40, 18, 18, 0.4));
   }
   .space__canvas {
     position: absolute;
@@ -70,9 +70,9 @@
     width: 100%;
     height: 100%;
   }
-  /* the edges fall off to black, so the light sits behind the middle of the page */
+  /* the edges fall off to a warm dark, so the light sits behind the middle of the page */
   .space__vignette {
-    background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(1, 2, 10, 0.55) 100%);
+    background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(28, 12, 16, 0.42) 100%);
   }
   @media (prefers-reduced-motion: reduce) {
     .space__aurora i {
@@ -105,8 +105,8 @@
       const hz = H * 0.66, vx = W / 2;
       const depth = H - hz;
       const fade = ctx.createLinearGradient(0, hz, 0, H);
-      fade.addColorStop(0, "rgba(103,232,249,0)");
-      fade.addColorStop(1, "rgba(103,232,249,0.13)");
+      fade.addColorStop(0, "rgba(253,186,116,0)");
+      fade.addColorStop(1, "rgba(253,186,116,0.13)");
       ctx.strokeStyle = fade;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -124,7 +124,7 @@
         const y = hz + depth / (d * 0.55 + 0.45);
         if (y > H || y < hz) continue;
         const f = (y - hz) / depth;
-        ctx.strokeStyle = `rgba(103,232,249,${(0.02 + 0.12 * f).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(253,186,116,${(0.02 + 0.12 * f).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(W, y);
@@ -132,9 +132,9 @@
       }
       // the horizon glows
       const hg = ctx.createLinearGradient(0, 0, W, 0);
-      hg.addColorStop(0, "rgba(167,139,250,0)");
-      hg.addColorStop(0.5, "rgba(103,232,249,0.22)");
-      hg.addColorStop(1, "rgba(167,139,250,0)");
+      hg.addColorStop(0, "rgba(251,138,106,0)");
+      hg.addColorStop(0.5, "rgba(253,186,116,0.22)");
+      hg.addColorStop(1, "rgba(251,138,106,0)");
       ctx.strokeStyle = hg;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -179,8 +179,8 @@
       ctx.globalCompositeOperation = "lighter";
       const p = reduce ? 0 : depth * 0.9;
       const mobile = W < 768;
-      ribbon(H * 0.28, H * 0.09, p, mobile ? 10 : 16, "rgba(34,211,238,0.5)", "rgba(167,139,250,0.5)", 0.32);
-      ribbon(H * 0.52, H * 0.07, p * -0.8 + 2.1, mobile ? 8 : 12, "rgba(167,139,250,0.45)", "rgba(232,121,249,0.4)", 0.22);
+      ribbon(H * 0.28, H * 0.09, p, mobile ? 10 : 16, "rgba(251,176,76,0.5)", "rgba(251,138,106,0.5)", 0.32);
+      ribbon(H * 0.52, H * 0.07, p * -0.8 + 2.1, mobile ? 8 : 12, "rgba(251,138,106,0.45)", "rgba(244,114,110,0.4)", 0.22);
       ctx.globalCompositeOperation = "source-over";
     }
 

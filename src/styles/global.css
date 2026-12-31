@@ -96,16 +96,15 @@
     --astro-code-token-link: var(--color-base-200);
   }
 
-  /* dark mode — deep navy (#0f172a) background, sky blue + emerald accents */
+  /* dark mode: warm dusk surfaces, amber accents, sky blue kept for buttons and links */
   .dark {
-    /* #0f172a ≈ oklch(0.145 0.025 251) */
-    --background: oklch(0.145 0.025 251);
+    --background: oklch(0.215 0.026 20);
     --foreground: var(--color-base-50);
 
-    --card: oklch(0.200 0.028 255);
+    --card: oklch(0.262 0.030 22);
     --card-foreground: var(--color-base-50);
 
-    --popover: oklch(0.200 0.028 255);
+    --popover: oklch(0.262 0.030 22);
     --popover-foreground: var(--color-base-50);
 
     /* sky blue buttons in dark mode */
@@ -115,16 +114,16 @@
     /* sky blue accent — #38bdf8 */
     --primary-accent: oklch(0.746 0.160 233);
 
-    /* emerald accent — #34d399 */
-    --secondary: oklch(0.812 0.138 163);
-    --secondary-foreground: oklch(0.145 0.025 251);
+    /* amber accent, #fbb04c */
+    --secondary: oklch(0.812 0.142 70);
+    --secondary-foreground: oklch(0.215 0.026 20);
 
-    --secondary-accent: oklch(0.812 0.138 163);
+    --secondary-accent: oklch(0.812 0.142 70);
 
-    --muted: oklch(0.200 0.028 255);
-    --muted-foreground: var(--color-base-400);
+    --muted: oklch(0.262 0.030 22);
+    --muted-foreground: oklch(0.790 0.028 70);
 
-    --accent: oklch(0.260 0.035 255);
+    --accent: oklch(0.320 0.036 24);
     --accent-foreground: var(--color-base-100);
 
     --info: var(--color-sky-300);
@@ -249,10 +248,10 @@
 .reading-surface {
   position: relative;
   padding-bottom: 3rem;
-  border: 1px solid rgba(103, 232, 249, 0.1);
+  border: 1px solid rgba(253, 186, 116, 0.1);
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(6, 10, 28, 0.86), rgba(4, 7, 20, 0.9));
-  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(165, 243, 252, 0.06);
+  background: linear-gradient(180deg, rgba(40, 26, 34, 0.9), rgba(34, 21, 25, 0.93));
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(253, 227, 184, 0.06);
   backdrop-filter: blur(18px) saturate(1.1);
   -webkit-backdrop-filter: blur(18px) saturate(1.1);
 }
@@ -267,11 +266,11 @@
 /* browsers without backdrop blur get a fully solid panel instead */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .reading-surface {
-    background: #060a1c;
+    background: #28191f;
   }
 }
 /* body copy a step brighter than the default muted gray, for contrast on the panel */
 .reading-surface .markdown-content p:not(:where(.not-content, .not-content *)),
 .reading-surface .markdown-content li:not(:where(.not-content *)) {
-  color: rgba(226, 232, 245, 0.86);
+  color: rgba(247, 236, 222, 0.86);
 }

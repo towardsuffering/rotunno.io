@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- LinkedIn personal profile cover (1584x396, 4:1, LinkedIn's published spec), in the site's 2037 look: the homepage
-     headline over aurora glow, a grid floor and ribbons of light (scripts/cyber-art.js). No stars or points.
+<!-- LinkedIn personal profile cover (1584x396, 4:1, LinkedIn's published spec), in the site's dusk look: the homepage
+     headline over a sky that runs from blue to a warm horizon, a grid floor and ribbons of light (scripts/cyber-art.js). No stars or points.
      Safe zones, in this file's pixels (?guides draws them):
        - desktop profile photo: a ~316px circle bottom-left (x 40-355, y 168+)
        - phone app profile photo: larger relative to the banner, ~450px across (x 50-500, y 175+)
@@ -10,22 +10,20 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet" />
 <style>
   html,body{margin:0;padding:0}
-  body{width:1584px;height:396px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#02030c}
+  body{width:1584px;height:396px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#5c2b26}
   #stage{position:relative;width:100%;height:100%;
     background:
-      radial-gradient(ellipse 26% 90% at 4% 100%, rgba(139,92,246,.24), transparent 70%),
-      radial-gradient(ellipse 26% 80% at 96% 0%, rgba(34,211,238,.18), transparent 70%),
-      radial-gradient(ellipse 20% 70% at 70% 110%, rgba(217,70,239,.08), transparent 70%),
-      radial-gradient(ellipse 120% 100% at 50% 0%, #0a1233 0%, #050820 55%, #02030c 100%);}
+      radial-gradient(ellipse 40% 95% at 27% 82%, rgba(255,184,92,.8), rgba(246,122,62,.42) 45%, transparent 78%),
+      linear-gradient(180deg, #2a3b6b 0%, #4d3354 36%, #74383a 70%, #8a412d 100%);}
   canvas{position:absolute;inset:0}
   .text{position:absolute;right:84px;top:50%;transform:translateY(-50%);width:980px;text-align:right}
-  .kick{font-size:24px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#67e8f9;margin-bottom:16px}
+  .kick{font-size:24px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#ffd98a;margin-bottom:16px}
   .head{margin:0;font-weight:900;font-size:76px;line-height:1.04;letter-spacing:-.04em;white-space:nowrap;
-    background:linear-gradient(180deg,#fff 0%,#eef3fb 55%,#b9c6da 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-    filter:drop-shadow(0 3px 30px rgba(34,211,238,.3))}
-  .si{background:linear-gradient(90deg,#67e8f9 0%,#34d399 100%);-webkit-background-clip:text;background-clip:text}
-  .sub{margin-top:16px;font-size:25px;font-weight:500;color:rgba(226,234,246,.82)}
-  .u{color:#34d399;font-weight:700;text-shadow:0 0 18px rgba(52,211,153,.35)}
+    background:linear-gradient(180deg,#fff 0%,#fff7ea 55%,#f0d9bd 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 3px 30px rgba(60,15,10,.4))}
+  .si{background:linear-gradient(90deg,#ffe08a 0%,#ffb84d 55%,#ff9a6b 100%);-webkit-background-clip:text;background-clip:text}
+  .sub{margin-top:16px;font-size:25px;font-weight:500;color:rgba(255,243,228,.94)}
+  .u{color:#ffd56b;font-weight:700}
   .guide{position:absolute;border:2px dashed rgba(255,80,80,.9);pointer-events:none}
 </style></head><body>
 <div id="stage">
@@ -38,8 +36,8 @@
 </div>
 <script>
 const W=1584,H=396,dpr=2;
-const FLOOR={hz:300,vx:420,alpha:.2};
-const RIBBONS=[[110,40,.6,1.1,"cyan",18,.5],[300,34,2.6,.9,"violet",18,.55]];
+const FLOOR={hz:300,vx:420,alpha:.3,ray:"amber",row:"amber"};
+const RIBBONS=[[110,40,.6,1.1,"amber",18,.5],[300,34,2.6,.9,"coral",18,.55]];
 const CLEAR={x0:820,x1:1500,y0:70,y1:330};
 if(location.search.includes("guides"))for(const [l,t,w,h,r] of [[40,168,316,316,1],[50,175,450,450,1],[520,40,980,316,0]]){
   const d=document.createElement("div");d.className="guide";Object.assign(d.style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px",borderRadius:r?"50%":"0"});document.getElementById("stage").appendChild(d)}

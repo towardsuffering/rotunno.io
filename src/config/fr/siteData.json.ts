@@ -18,8 +18,8 @@ const siteData: SiteDataProps = {
 
   // default image for meta tags if the page doesn't have an image already
   defaultImage: {
-    src: "/images/og-social-v11.jpg",
-    alt: "Christopher A. Rotunno, analytics engineer: turning fragmented tidbits into confidence. Scattered shards of data flow together into a chart whose line climbs to the brightest star.",
+    src: "/images/og-social-v12.jpg",
+    alt: "Christopher A. Rotunno, AI/ML engineer: financial intelligence, engineered. Cream glass columns stand on a grid under a sunset sky with one flagged in red, and a line of light above them climbs into its forecast.",
   },
 };
 

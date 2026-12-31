@@ -110,17 +110,17 @@ const steps = [
     <svg class="converge__grid" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-sky>
       <defs>
         <linearGradient id="converge-ray" gradientUnits="userSpaceOnUse" x1="0" y1={HZ} x2="0" y2="1000">
-          <stop offset="0" stop-color="#67e8f9" stop-opacity="0" />
-          <stop offset="1" stop-color="#67e8f9" stop-opacity="0.22" />
+          <stop offset="0" stop-color="#fdba74" stop-opacity="0" />
+          <stop offset="1" stop-color="#fdba74" stop-opacity="0.22" />
         </linearGradient>
         <linearGradient id="converge-horizon" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#a78bfa" stop-opacity="0" />
-          <stop offset="0.5" stop-color="#67e8f9" stop-opacity="0.45" />
-          <stop offset="1" stop-color="#a78bfa" stop-opacity="0" />
+          <stop offset="0" stop-color="#fb8a6a" stop-opacity="0" />
+          <stop offset="0.5" stop-color="#fdba74" stop-opacity="0.45" />
+          <stop offset="1" stop-color="#fb8a6a" stop-opacity="0" />
         </linearGradient>
       </defs>
       {FLOOR.rays.map((d) => <path d={d} fill="none" stroke="url(#converge-ray)" stroke-width="1" vector-effect="non-scaling-stroke" />)}
-      {FLOOR.rows.map((r) => <path d={`M0 ${r.y}L1600 ${r.y}`} fill="none" stroke="#67e8f9" stroke-opacity={r.o} stroke-width="1" vector-effect="non-scaling-stroke" />)}
+      {FLOOR.rows.map((r) => <path d={`M0 ${r.y}L1600 ${r.y}`} fill="none" stroke="#fdba74" stroke-opacity={r.o} stroke-width="1" vector-effect="non-scaling-stroke" />)}
       <path d={`M0 ${HZ}L1600 ${HZ}`} fill="none" stroke="url(#converge-horizon)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
     </svg>
     <canvas id="converge-canvas" aria-hidden="true"></canvas>
@@ -144,8 +144,7 @@ const steps = [
   .converge {
     position: relative;
     height: 380vh;
-    background: radial-gradient(ellipse at 50% 0%, #0b1a3d 0%, #060a1e 55%, #03030c 100%);
-    color: #e6f1ff;
+    color: #fff6ea;
     /* the hero's sky dissolves into the site-wide one behind it over its last stretch, instead of
        ending on a hard line; the pinned scene fades with it as it scrolls away */
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 50vh), transparent);
@@ -157,6 +156,8 @@ const steps = [
     height: 100vh;
     height: 100svh;
     overflow: hidden;
+    /* dusk: blue up top, melting into a warm horizon. On the pinned frame, so every step shows all of it */
+    background: linear-gradient(180deg, #26355f 0%, #43304f 34%, #63323a 68%, #7a3b2a 100%);
   }
   /* the copy sits over the dots, crisp */
   .converge__captions {
@@ -176,8 +177,8 @@ const steps = [
     .converge__step--hero::before,
     .converge__lead {
       /* a glass panel with HUD brackets at its corners */
-      --bk: rgba(103, 232, 249, 0.75);
-      border: 1px solid rgba(103, 232, 249, 0.14);
+      --bk: rgba(253, 186, 116, 0.75);
+      border: 1px solid rgba(253, 186, 116, 0.14);
       border-radius: 6px;
       background:
         linear-gradient(var(--bk), var(--bk)) top left / 22px 1.5px no-repeat,
@@ -188,11 +189,11 @@ const steps = [
         linear-gradient(var(--bk), var(--bk)) bottom left / 1.5px 22px no-repeat,
         linear-gradient(var(--bk), var(--bk)) bottom right / 22px 1.5px no-repeat,
         linear-gradient(var(--bk), var(--bk)) bottom right / 1.5px 22px no-repeat,
-        linear-gradient(160deg, rgba(14, 22, 54, 0.5), rgba(5, 8, 24, 0.4));
+        linear-gradient(160deg, rgba(62, 32, 40, 0.72), rgba(44, 21, 24, 0.7));
       box-shadow:
         0 24px 70px -24px rgba(0, 0, 0, 0.5),
-        0 0 40px -18px rgba(34, 211, 238, 0.35),
-        inset 0 1px 0 rgba(165, 243, 252, 0.08);
+        0 0 40px -18px rgba(251, 176, 76, 0.35),
+        inset 0 1px 0 rgba(253, 227, 184, 0.08);
       backdrop-filter: blur(1.5px);
       -webkit-backdrop-filter: blur(1.5px);
     }
@@ -221,7 +222,7 @@ const steps = [
     }
     .converge__lead:hover,
     .converge__lead:focus-visible {
-      border-color: rgba(34, 211, 238, 0.5);
+      border-color: rgba(251, 176, 76, 0.5);
     }
   }
   /* the post's illustration fills whatever height the text leaves */
@@ -229,7 +230,7 @@ const steps = [
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    border-bottom: 1px solid rgba(103, 232, 249, 0.14);
+    border-bottom: 1px solid rgba(253, 186, 116, 0.14);
   }
   .converge__lead-art {
     position: relative;
@@ -249,27 +250,6 @@ const steps = [
   .converge__lead:hover .converge__lead-art :global(svg) {
     transform: scale(1.03);
   }
-  /* a cover photo is toned to the page: its light and shadow, the grid's indigo, cyan and violet; hover shows the original */
-  .converge__lead-art--photo :global(img) {
-    filter: grayscale(1) contrast(1.08) brightness(0.8);
-  }
-  .converge__lead-art--photo::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(160deg, #27246b 0%, #0e5a73 55%, #5b2a86 100%);
-    mix-blend-mode: color;
-    pointer-events: none;
-    transition: opacity 0.5s ease;
-  }
-  .converge__lead:hover .converge__lead-art--photo :global(img),
-  .converge__lead:focus-visible .converge__lead-art--photo :global(img) {
-    filter: none;
-  }
-  .converge__lead:hover .converge__lead-art--photo::after,
-  .converge__lead:focus-visible .converge__lead-art--photo::after {
-    opacity: 0;
-  }
   .converge__lead-body {
     padding: 1.5rem 1.75rem 1.75rem;
   }
@@ -279,7 +259,7 @@ const steps = [
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #22d3ee;
+    color: #fbb04c;
     font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
   }
   .converge__lead-title {
@@ -288,7 +268,7 @@ const steps = [
     font-weight: 650;
     line-height: 1.2;
     letter-spacing: -0.01em;
-    color: #f4f8ff;
+    color: #fffaf2;
   }
   .converge__lead-desc {
     display: -webkit-box;
@@ -298,17 +278,17 @@ const steps = [
     -webkit-line-clamp: 2;
     font-size: 1.05rem;
     line-height: 1.5;
-    color: rgba(226, 234, 246, 0.75);
+    color: rgba(250, 236, 218, 0.75);
   }
   .converge__lead-more {
     display: block;
     font-size: 1rem;
     font-weight: 500;
     line-height: 1;
-    color: rgba(226, 234, 246, 0.9);
+    color: rgba(250, 236, 218, 0.9);
   }
   .converge__lead:hover .converge__lead-more {
-    color: #22d3ee;
+    color: #fbb04c;
   }
   .converge__space {
     position: absolute;
@@ -318,17 +298,17 @@ const steps = [
   .converge__space {
     transition: opacity 0.3s linear;
     background:
-      /* cyan light behind the model, violet low on the left, a touch of magenta up top */
-      radial-gradient(ellipse 38% 30% at 74% 42%, rgba(34, 211, 238, 0.08), transparent 70%),
-      radial-gradient(ellipse 30% 24% at 16% 82%, rgba(139, 92, 246, 0.09), transparent 70%),
-      radial-gradient(ellipse 26% 18% at 88% 12%, rgba(217, 70, 239, 0.05), transparent 70%),
+      /* amber light behind the model, ember low on the left, a touch of rose up top */
+      radial-gradient(ellipse 38% 30% at 74% 42%, rgba(251, 176, 76, 0.08), transparent 70%),
+      radial-gradient(ellipse 30% 24% at 16% 82%, rgba(225, 90, 70, 0.09), transparent 70%),
+      radial-gradient(ellipse 26% 18% at 88% 12%, rgba(244, 114, 110, 0.05), transparent 70%),
       /* the data stream: a soft diagonal band of light */
       linear-gradient(
         118deg,
         transparent 28%,
         rgba(99, 102, 241, 0.035) 40%,
-        rgba(103, 232, 249, 0.06) 49%,
-        rgba(192, 132, 252, 0.05) 52%,
+        rgba(253, 186, 116, 0.06) 49%,
+        rgba(245, 158, 107, 0.05) 52%,
         rgba(99, 102, 241, 0.035) 60%,
         transparent 72%
       );
@@ -337,18 +317,18 @@ const steps = [
     /* desktop: a deeper field, richer glows and a brighter stream */
     .converge__space {
       background:
-        radial-gradient(ellipse 34% 34% at 74% 42%, rgba(34, 211, 238, 0.13), transparent 70%),
-        radial-gradient(ellipse 18% 20% at 82% 16%, rgba(45, 212, 191, 0.06), transparent 70%),
-        radial-gradient(ellipse 30% 30% at 12% 88%, rgba(139, 92, 246, 0.16), transparent 70%),
+        radial-gradient(ellipse 34% 34% at 74% 42%, rgba(251, 176, 76, 0.13), transparent 70%),
+        radial-gradient(ellipse 18% 20% at 82% 16%, rgba(251, 191, 36, 0.06), transparent 70%),
+        radial-gradient(ellipse 30% 30% at 12% 88%, rgba(225, 90, 70, 0.16), transparent 70%),
         radial-gradient(ellipse 22% 22% at 34% 8%, rgba(99, 102, 241, 0.08), transparent 70%),
-        radial-gradient(ellipse 26% 22% at 94% 4%, rgba(217, 70, 239, 0.08), transparent 70%),
-        radial-gradient(ellipse 22% 20% at 56% 100%, rgba(34, 211, 238, 0.1), transparent 70%),
+        radial-gradient(ellipse 26% 22% at 94% 4%, rgba(244, 114, 110, 0.08), transparent 70%),
+        radial-gradient(ellipse 22% 20% at 56% 100%, rgba(251, 176, 76, 0.1), transparent 70%),
         linear-gradient(
           118deg,
           transparent 24%,
           rgba(99, 102, 241, 0.05) 37%,
-          rgba(103, 232, 249, 0.09) 48%,
-          rgba(192, 132, 252, 0.08) 52%,
+          rgba(253, 186, 116, 0.09) 48%,
+          rgba(245, 158, 107, 0.08) 52%,
           rgba(99, 102, 241, 0.05) 62%,
           transparent 74%
         );
@@ -372,19 +352,19 @@ const steps = [
   .converge__aurora i:nth-child(1) {
     left: 40%;
     top: -20%;
-    background: radial-gradient(closest-side, rgba(34, 211, 238, 0.16), transparent);
+    background: radial-gradient(closest-side, rgba(251, 176, 76, 0.16), transparent);
   }
   .converge__aurora i:nth-child(2) {
     left: -15%;
     top: 35%;
-    background: radial-gradient(closest-side, rgba(139, 92, 246, 0.18), transparent);
+    background: radial-gradient(closest-side, rgba(225, 90, 70, 0.18), transparent);
     animation-duration: 34s;
     animation-delay: -12s;
   }
   .converge__aurora i:nth-child(3) {
     left: 65%;
     top: 45%;
-    background: radial-gradient(closest-side, rgba(217, 70, 239, 0.1), transparent);
+    background: radial-gradient(closest-side, rgba(244, 114, 110, 0.1), transparent);
     animation-duration: 40s;
     animation-delay: -20s;
   }
@@ -416,18 +396,18 @@ const steps = [
     font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
     font-size: 0.68rem;
     letter-spacing: 0.14em;
-    color: rgba(165, 243, 252, 0.55);
+    color: rgba(253, 227, 184, 0.55);
     font-variant-numeric: tabular-nums;
   }
   .converge__hud-sep {
-    color: rgba(167, 139, 250, 0.6);
+    color: rgba(251, 138, 106, 0.6);
   }
   .converge__hud-led {
     width: 6px;
     height: 6px;
     border-radius: 1px;
-    background: #22d3ee;
-    box-shadow: 0 0 8px 1px rgba(34, 211, 238, 0.8);
+    background: #fbb04c;
+    box-shadow: 0 0 8px 1px rgba(251, 176, 76, 0.8);
     animation: converge-led 2.4s steps(2, jump-none) infinite;
   }
   @keyframes converge-led {
@@ -481,17 +461,17 @@ const steps = [
     font-weight: 700;
     line-height: 0.98;
     letter-spacing: -0.035em;
-    color: #f4f8ff;
-    background: linear-gradient(180deg, #ffffff 0%, #eef3fb 55%, #b9c6da 100%);
+    color: #fffaf2;
+    background: linear-gradient(180deg, #ffffff 0%, #fff7ea 55%, #f0d9bd 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 24px rgba(34, 211, 238, 0.2));
+    filter: drop-shadow(0 2px 24px rgba(251, 176, 76, 0.2));
   }
   /* the second line, a size down so the headline reads as a statement, not a wall of type */
   /* the payoff, in the cyan-to-violet of the word the points spell at the end */
   .converge__headline-si {
-    background: linear-gradient(100deg, #a5f3fc 0%, #22d3ee 35%, #a78bfa 75%, #e879f9 100%);
+    background: linear-gradient(100deg, #ffe08a 0%, #ffb84d 45%, #fb8a6a 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -501,7 +481,7 @@ const steps = [
     margin: 0 0 2.25rem;
     font-size: clamp(1.05rem, 1.35vw, 1.3rem);
     line-height: 1.45;
-    color: rgba(226, 234, 246, 0.82);
+    color: rgba(250, 236, 218, 0.82);
   }
   @media (max-width: 767px) {
     .converge__headline {
@@ -531,7 +511,7 @@ const steps = [
     font-size: 0.75rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #22d3ee;
+    color: #fbb04c;
     font-weight: 600;
     margin-bottom: 0.75rem;
   }
@@ -542,7 +522,7 @@ const steps = [
     margin-bottom: 0.75rem;
   }
   .converge__body {
-    color: #9fb3cc;
+    color: #d3bda6;
     font-size: 1rem;
     line-height: 1.55;
   }
@@ -559,12 +539,12 @@ const steps = [
     width: 3px;
     height: 18px;
     border-radius: 2px;
-    background: #26304f;
+    background: #6b4a4c;
     transition: background 0.3s, transform 0.3s;
   }
   .converge__rail span.is-active {
-    background: #22d3ee;
-    box-shadow: 0 0 10px 1px rgba(34, 211, 238, 0.7);
+    background: #fbb04c;
+    box-shadow: 0 0 10px 1px rgba(251, 176, 76, 0.7);
     transform: scaleY(1.6);
   }
   .converge__hint {
@@ -575,7 +555,7 @@ const steps = [
     font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
     font-size: 0.72rem;
     letter-spacing: 0.08em;
-    color: #7f8fb8;
+    color: #cbb09a;
     text-align: center;
     white-space: nowrap;
   }
@@ -591,7 +571,7 @@ const steps = [
     transition: opacity 0.4s, visibility 0.4s;
     margin-top: 4px;
     font-size: 0.7rem;
-    color: #8aa0bb;
+    color: #cbb09a;
     font-style: italic;
   }
   .converge__hint-action > span:first-child {
@@ -659,8 +639,8 @@ const steps = [
   };
 
   const GROUPS = ["Financial Services", "Retail", "Food Service", "Home Improvement"];
-  const GROUP_COLORS = ["#22d3ee", "#a78bfa", "#fbbf24", "#34d399"];
-  const NOISE_TINTS = ["#a5f3fc", "#67e8f9", "#7dd3fc", "#818cf8", "#c4b5fd", "#f0abfc"];
+  const GROUP_COLORS = ["#fbb04c", "#7db4f5", "#fb7a5c", "#5fd0a0"];
+  const NOISE_TINTS = ["#fde3b8", "#fdba74", "#7dd3fc", "#818cf8", "#fdc8aa", "#fca5a5"];
   const MONO = 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace';
   const STAGES = 4;
 
@@ -674,7 +654,7 @@ const steps = [
   };
   const mixRgb = (A: RGB, B: RGB, t: number): RGB => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)];
   const rgba = (c: RGB, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
-  const CYAN = hexToRgb("#22d3ee"), VIOLET = hexToRgb("#a78bfa"), PINK = hexToRgb("#e879f9"), ICE = hexToRgb("#ecfeff");
+  const AMBER = hexToRgb("#fbb04c"), CORAL = hexToRgb("#fb8a6a"), ROSE = hexToRgb("#f4726e"), CREAM = hexToRgb("#fff8ec");
 
   function init() {
     const section = document.getElementById("converge");
@@ -800,8 +780,8 @@ const steps = [
       if (k === 0) return [st.tint, st.tint, st.tint];
       const g = hexToRgb(GROUP_COLORS[st.group]);
       if (k === 1) return [g, g, g];
-      if (k === 2) return [g, mixRgb(g, CYAN, 0.6), mixRgb(CYAN, VIOLET, (st.spread + 1) / 2)];
-      return [CYAN, VIOLET, PINK];
+      if (k === 2) return [g, mixRgb(g, AMBER, 0.6), mixRgb(AMBER, CORAL, (st.spread + 1) / 2)];
+      return [AMBER, CORAL, ROSE];
     }
     const alphaAt = (k: number, st: Strand) => (k === 0 ? st.alpha : k === 1 ? 0.62 : k === 2 ? 0.6 : 0.14 + 0.2 * (1 - Math.abs(st.spread)));
 
@@ -893,8 +873,8 @@ const steps = [
           const tail = Math.max(0, head - (mobile ? 5 : 8));
           if (head > 2) {
             const g2 = ctx.createLinearGradient(S.x + (tail / (M - 1)) * S.w, 0, S.x + (head / (M - 1)) * S.w, 0);
-            g2.addColorStop(0, rgba(ICE, 0));
-            g2.addColorStop(1, rgba(ICE, 0.85 * a));
+            g2.addColorStop(0, rgba(CREAM, 0));
+            g2.addColorStop(1, rgba(CREAM, 0.85 * a));
             ctx.strokeStyle = g2;
             ctx.lineWidth = 1.6;
             ctx.beginPath();
@@ -939,11 +919,11 @@ const steps = [
       ctx.save();
       ctx.globalAlpha = a;
       const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
-      glow.addColorStop(0, "rgba(103,232,249,0.35)");
-      glow.addColorStop(1, "rgba(103,232,249,0)");
+      glow.addColorStop(0, "rgba(253,186,116,0.35)");
+      glow.addColorStop(1, "rgba(253,186,116,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
-      for (const [rr, spin, col] of [[r, t * 0.4, "rgba(165,243,252,0.9)"], [r * 1.45, -t * 0.25, "rgba(167,139,250,0.55)"]] as [number, number, string][]) {
+      for (const [rr, spin, col] of [[r, t * 0.4, "rgba(253,227,184,0.9)"], [r * 1.45, -t * 0.25, "rgba(251,138,106,0.55)"]] as [number, number, string][]) {
         ctx.strokeStyle = col;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -956,9 +936,9 @@ const steps = [
       }
       ctx.font = `600 ${mobile ? 10 : 11}px ${MONO}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(165,243,252,0.85)";
+      ctx.fillStyle = "rgba(253,227,184,0.85)";
       ctx.fillText("MODEL", x, y + r * 1.45 + 22);
-      ctx.fillStyle = "rgba(196,181,253,0.7)";
+      ctx.fillStyle = "rgba(253,200,170,0.7)";
       ctx.textAlign = "left";
       ctx.fillText("FORECAST BAND", S.x + S.w * 0.78, S.y + S.h * 0.06);
       ctx.restore();
@@ -973,7 +953,7 @@ const steps = [
       ctx.globalAlpha = a;
       // a soft wide glow under the line
       ctx.globalCompositeOperation = "lighter";
-      ctx.strokeStyle = "rgba(103,232,249,0.08)";
+      ctx.strokeStyle = "rgba(253,186,116,0.08)";
       ctx.lineWidth = mobile ? 8 : 14;
       ctx.beginPath();
       for (let j = 0; j < M; j++) {
@@ -984,12 +964,12 @@ const steps = [
       ctx.stroke();
       ctx.globalCompositeOperation = "source-over";
       const pulse = 1 + 0.25 * Math.sin(t * 2.4);
-      ctx.strokeStyle = "rgba(232,121,249,0.7)";
+      ctx.strokeStyle = "rgba(244,114,110,0.7)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(x, y, 9 * pulse, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = "#fdf4ff";
+      ctx.fillStyle = "#fff4ee";
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -1000,12 +980,12 @@ const steps = [
       const word = "confidence.";
       const w = ctx.measureText(word).width;
       const g = ctx.createLinearGradient(x - w, 0, x, 0);
-      g.addColorStop(0, "#a5f3fc");
-      g.addColorStop(0.45, "#22d3ee");
-      g.addColorStop(0.8, "#a78bfa");
-      g.addColorStop(1, "#e879f9");
+      g.addColorStop(0, "#fde3b8");
+      g.addColorStop(0.45, "#fbb04c");
+      g.addColorStop(0.8, "#fb8a6a");
+      g.addColorStop(1, "#f4726e");
       ctx.fillStyle = g;
-      ctx.shadowColor = "rgba(34,211,238,0.35)";
+      ctx.shadowColor = "rgba(251,176,76,0.35)";
       ctx.shadowBlur = 24;
       ctx.fillText(word, x, y - 34);
       ctx.restore();
@@ -1015,7 +995,7 @@ const steps = [
     function drawCrosshair(S: Rect) {
       if (mouse.x < -999 || !M) return;
       ctx.save();
-      ctx.strokeStyle = "rgba(165,243,252,0.28)";
+      ctx.strokeStyle = "rgba(253,227,184,0.28)";
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 5]);
       ctx.beginPath();
@@ -1023,7 +1003,7 @@ const steps = [
       ctx.lineTo(mouse.x, S.y + S.h + 30);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(165,243,252,0.8)";
+      ctx.strokeStyle = "rgba(253,227,184,0.8)";
       ctx.beginPath();
       ctx.moveTo(mouse.x - 10, mouse.y);
       ctx.lineTo(mouse.x + 10, mouse.y);
@@ -1035,13 +1015,13 @@ const steps = [
       ctx.font = `600 10px ${MONO}`;
       const w = ctx.measureText(label).width + 16;
       const bx = Math.min(mouse.x + 14, W - w - 8), by = mouse.y - 30;
-      ctx.fillStyle = "rgba(6,10,28,0.8)";
-      ctx.strokeStyle = "rgba(103,232,249,0.4)";
+      ctx.fillStyle = "rgba(42,22,28,0.85)";
+      ctx.strokeStyle = "rgba(253,186,116,0.4)";
       ctx.beginPath();
       ctx.roundRect(bx, by, w, 20, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "rgba(165,243,252,0.95)";
+      ctx.fillStyle = "rgba(253,227,184,0.95)";
       ctx.textBaseline = "middle";
       ctx.fillText(label, bx + 8, by + 10.5);
       ctx.restore();
