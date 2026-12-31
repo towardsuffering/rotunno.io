@@ -1,54 +1,22 @@
 <!doctype html>
 <!-- Profile photo (1080x1080, shown as a circle) for LinkedIn and the site's About card (src/assets/images/chris-avatar-2037.jpg),
-     in the dusk look: the headshot in an amber-to-coral ring of light over a blue-to-orange sky, a grid floor and light ribbons
-     (scripts/cyber-art.js). No stars or points. The headshot is toned down (brightness, highlights, a soft inner
-     vignette) so the face doesn't glare on the dark site. Expects chris.jpg (src/assets/images/chris.jpg) next to this file.
+     in the site's iceberg look: the headshot, with its plain gray studio backdrop taken out, in front of the iceberg at sunset.
+     The face itself is untouched apart from a slight overall dimming.
+     Next to this file: chris-cut.png (src/assets/images/chris.jpg through scripts/headshot-cutout.html) and
+     avatar.png, a still of the live scene (scripts/iceberg-still.js): 1080x1080, ?sun=7,
+     STILL {"x": 0.87, "size": 0.8, "turn": 0.35, "water": 0.33, "sun": [0.47, 0.3]}
      Render at 2x and downsample to 1080x1080 (Lanczos). -->
 <html><head><meta charset="utf-8" />
 <style>
   html,body{margin:0;padding:0}
-  body{width:1080px;height:1080px;overflow:hidden;background:#5c2b26}
-  #stage{position:relative;width:100%;height:100%;
-    background:
-      radial-gradient(ellipse 70% 45% at 50% 98%, rgba(255,184,92,.75), rgba(246,122,62,.4) 50%, transparent 80%),
-      linear-gradient(180deg, #2a3b6b 0%, #4d3354 38%, #74383a 70%, #8a412d 100%);}
-  canvas{position:absolute;inset:0}
-  .halo{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
-    box-shadow:0 0 90px rgba(255,170,80,.4),0 0 40px rgba(251,138,106,.3)}
-  .photo{position:absolute;left:96px;top:96px;width:888px;height:888px;border-radius:50%;overflow:hidden;background:#4d3354}
-  /* square crop of the 3735x4969 headshot, face a little above center; toned down to sit on the dark site */
-  .photo img{position:absolute;width:1100px;left:-84px;top:-78px;filter:brightness(.9) contrast(1.05)}
-  /* a warm shade on the light-gray studio backdrop and the edges, leaving the face itself natural */
-  .photo::after{content:"";position:absolute;inset:0;
-    background:
-      radial-gradient(circle at 50% 40%, transparent 26%, rgba(120,62,44,.42) 58%, rgba(84,36,34,.72) 100%),
-      linear-gradient(180deg, rgba(70,70,120,.16), rgba(120,60,40,.04) 45%, rgba(110,46,28,.28));
-    mix-blend-mode:multiply}
-  /* the ring: a gradient band of light, gold into coral, with a stretch of sky blue */
-  .ring{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
-    background:conic-gradient(from 210deg,#ffd56b,#ffb04c 28%,#6fb3f2 50%,#fb8a6a 74%,#ffd56b);
-    -webkit-mask:radial-gradient(circle,transparent 443px,#000 444px,#000 455px,transparent 456px);
-            mask:radial-gradient(circle,transparent 443px,#000 444px,#000 455px,transparent 456px);
-    filter:drop-shadow(0 0 14px rgba(255,170,80,.6))}
-  /* a single bright arc on the ring, like light running along it */
-  .arc{position:absolute;left:84px;top:84px;width:912px;height:912px;border-radius:50%;
-    background:conic-gradient(from 20deg,transparent 0deg,rgba(255,248,230,.95) 22deg,transparent 46deg);
-    -webkit-mask:radial-gradient(circle,transparent 442px,#000 443px,#000 456px,transparent 457px);
-            mask:radial-gradient(circle,transparent 442px,#000 443px,#000 456px,transparent 457px);
-    filter:blur(1px) drop-shadow(0 0 10px rgba(255,217,138,.9))}
+  body{width:1080px;height:1080px;overflow:hidden;background:#26335c}
+  #stage{position:relative;width:100%;height:100%;background:url(avatar.png) 0 0/100% 100%}
+  .photo{position:absolute;left:-16px;top:8px;width:1112px;filter:brightness(.95) saturate(1.04)}
+  /* a thin ring of light just inside the circle that LinkedIn and the About card cut */
+  .ring{position:absolute;inset:14px;border-radius:50%;
+    background:conic-gradient(from 210deg,#ffd083,#ffb04c 28%,#8fb6e6 50%,#fb8a6a 74%,#ffd083);
+    -webkit-mask:radial-gradient(circle,transparent 513px,#000 514px,#000 525px,transparent 526px);
+            mask:radial-gradient(circle,transparent 513px,#000 514px,#000 525px,transparent 526px)}
 </style></head><body>
-<div id="stage">
-  <canvas id="c"></canvas>
-  <div class="halo"></div>
-  <div class="photo"><img src="chris.jpg" alt="" /></div>
-  <div class="ring"></div>
-  <div class="arc"></div>
-</div>
-<script>
-const W=1080,H=1080,dpr=2;
-const FLOOR={hz:820,vx:540,alpha:.3,ray:"amber",row:"amber"};
-const RIBBONS=[[150,60,.4,.8,"amber",14,.32],[930,50,2.2,.9,"coral",14,.36]];
-const CLEAR=null;
-</script>
-<script src="cyber-art.js"></script>
+<div id="stage"><img class="photo" src="chris-cut.png" alt="" /><div class="ring"></div></div>
 </body></html>

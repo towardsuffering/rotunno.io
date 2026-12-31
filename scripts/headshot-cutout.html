@@ -1,0 +1,28 @@
+<!-- Takes the plain gray studio backdrop out of chris.jpg: serve this folder, open the page and call run(); it returns chris-cut.png as a data URL. Used by linkedin-avatar.html. -->
+<body><script>
+window.run=async()=>{const im=new Image();im.src='chris.jpg';await im.decode();
+const N=2200,W=N,H=N,s=N/3000,c=new OffscreenCanvas(W,H),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,330*0+350,330,3000,3000,0,0,W,H);
+const id=x.getImageData(0,0,W,H),d=id.data,n=W*H;
+// sure backdrop: spread from the top and side edges through pixels that change slowly and stay gray
+const bg=new Uint8Array(n),st=[];const gray=i=>{const r=d[i*4],g=d[i*4+1],b=d[i*4+2];return Math.max(r,g,b)-Math.min(r,g,b)<9&&g>138&&g<190};
+for(let i=0;i<W;i++)if(gray(i)){bg[i]=1;st.push(i)}
+while(st.length){const i=st.pop(),X=i%W;for(const j of [X?i-1:-1,X<W-1?i+1:-1,i-W,i+W]){if(j<0||j>=n||bg[j]||!gray(j))continue;let q=0;for(let k=0;k<3;k++)q+=Math.abs(d[i*4+k]-d[j*4+k]);if(q<12){bg[j]=1;st.push(j)}}}
+const box=(a,r)=>{const t=new Float32Array(n),o=new Float32Array(n);for(let y=0;y<H;y++){let v=0;for(let X=-r;X<W;X++){if(X+r<W)v+=a[y*W+X+r];if(X-r-1>=0)v-=a[y*W+X-r-1];if(X>=0)t[y*W+X]=v}}for(let X=0;X<W;X++){let v=0;for(let y=-r;y<H;y++){if(y+r<H)v+=t[(y+r)*W+X];if(y-r-1>=0)v-=t[(y-r-1)*W+X];if(y>=0)o[y*W+X]=v}}return o};
+const F32=f=>Float32Array.from({length:n},(_,i)=>f(i));
+const B=(()=>{const w=box(F32(i=>bg[i]),3);return F32(i=>w[i]>48.5?1:0)})();
+const mean=(m,r)=>{const w=box(m,r);return [0,1,2].map(k=>{const v=box(F32(i=>m[i]*d[i*4+k]),r);return F32(i=>w[i]>.5?v[i]/w[i]:-1)})};
+const b1=mean(B,60),b2=mean(B,300);
+const s1=box(F32(i=>bg[i]),2),s2=box(s1,1),reach=box(F32(i=>B[i]),42),EAR=940; // the tops of the ears
+for(let i=0;i<n;i++){const y=i/W|0,C=[d[i*4],d[i*4+1],d[i*4+2]],bk=[0,1,2].map(k=>b1[k][i]>=0?b1[k][i]:b2[k][i]);
+ // skin and cloth: a tight edge that takes nothing away from them
+ let a=Math.min(1,Math.max(0,(1-s2[i]/225-.3)/.55));
+ // hair: how dark it is against the backdrop, strand by strand, including the gaps just inside the outline
+ if(y<EAR&&reach[i]>0){const L=(C[0]+C[1]+C[2])/3,Lb=(bk[0]+bk[1]+bk[2])/3,sat=Math.max(...C)-Math.min(...C);
+  let h=Math.min(1,Math.max(0,((Lb-L)/(Lb-62)-.1)*1.3));
+  const deep=Math.min(1,Math.max(0,(700-reach[i])/700)),skin=Math.min(1,Math.max(0,(sat-22)/16)); // well inside, or skin: keep whole
+  h=Math.max(h,skin*a);h=h+(1-h)*deep*(a>.9?1:0)*(L<Lb-22?1:0);
+  const mix=Math.min(1,(EAR-y)/60);a=a+(h-a)*mix}
+ if(a>0&&a<1)for(let k=0;k<3;k++)d[i*4+k]=Math.min(Math.max(C[k],60),Math.max(0,(C[k]-(1-a)*bk[k])/Math.max(a,.12)));
+ d[i*4+3]=a*255}
+x.putImageData(id,0,0);const u=await c.convertToBlob({type:'image/png'});return await new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result);f.readAsDataURL(u)})}
+</script></body>

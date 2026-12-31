@@ -1,72 +1,28 @@
 <!doctype html>
-<!-- Open Graph share image (1200x630), the site's 2037 look in the site's dusk palette (blue sky into terracotta and orange): the homepage
-     headline beside cream glass columns with one flagged in red, and a signal line that runs on into its forecast, over the grid floor and ribbons of light
-     (scripts/cyber-art.js). No stars, points or particles.
-     Render: Chrome headless at 1200x630 with --force-device-scale-factor=2, downsample to 1200x630 with Lanczos, save as
+<!-- Open Graph share image (1200x630), in the site's iceberg look: the homepage headline above and across the waterline,
+     beside the whole iceberg, tip and body. The scene is a still of the live one on the site (scripts/iceberg-still.js),
+     saved next to this file as og.png: 1200x630, ?sun=7, STILL {"x": 0.785, "size": 0.47, "turn": 0.35, "water": 0.56, "sun": [0.605, 0.085]}
+     Render: Chrome headless at 1200x630 with a device scale of 2, downsample to 1200x630 with Lanczos, save as
      public/images/og-social-vN.jpg (JPEG q95, 4:4:4 color), then point siteData.defaultImage at it (en and fr).
      Use a new N each time: social sites cache share images by URL. -->
 <html><head><meta charset="utf-8" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet" />
 <style>
   html,body{margin:0;padding:0}
-  body{width:1200px;height:630px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#5c1d17}
-  #stage{position:relative;width:100%;height:100%;
-    background:
-      radial-gradient(ellipse 40% 60% at 2% 100%, rgba(214,72,62,.5), transparent 70%),
-      radial-gradient(ellipse 62% 95% at 88% 52%, rgba(255,190,92,.85), rgba(249,128,62,.5) 45%, transparent 78%),
-      radial-gradient(ellipse 34% 40% at 82% 104%, rgba(251,113,90,.4), transparent 70%),
-      linear-gradient(180deg, #2a3b6b 0%, #54344f 30%, #7a3634 62%, #7d3324 100%);}
-  canvas,svg{position:absolute;inset:0}
-  .text{position:absolute;left:64px;top:50%;transform:translateY(-50%);width:680px}
-  .name{font-size:29px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#ffdf8f;margin-bottom:24px}
-  .head{margin:0;font-weight:900;font-size:100px;line-height:1;letter-spacing:-.045em;padding-bottom:.08em;
-    background:linear-gradient(180deg,#fff 0%,#fff7ea 55%,#f0d9bd 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-    filter:drop-shadow(0 3px 30px rgba(70,15,5,.35))}
-  .si{background:linear-gradient(90deg,#ffe08a 0%,#ffb84d 100%);-webkit-background-clip:text;background-clip:text;padding-bottom:.12em}
-  .why{margin:20px 0 26px;font-size:31px;line-height:1.32;font-weight:500;color:rgba(255,243,228,.94)}
-  .foot{font-size:29px;font-weight:700;color:#fff}
-  .u{color:#ffd56b;font-weight:800}
+  body{width:1200px;height:630px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#26335c;color:#fffaf2}
+  #stage{position:relative;width:100%;height:100%;background:linear-gradient(90deg,rgba(38,18,36,.66),rgba(38,18,36,.3) 48%,transparent 66%),url(og.png) 0 0/100% 100%}
+  .text{position:absolute;left:64px;top:50%;transform:translateY(-50%);width:640px}
+  .name{font-size:29px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#ffd98f;margin-bottom:22px}
+  .head{margin:0;font-weight:800;font-size:98px;line-height:1.02;letter-spacing:-.05em;text-shadow:0 2px 34px rgba(40,12,20,.55)}
+  .si{color:#ffd083}
+  .why{margin:24px 0 24px;font-size:31px;line-height:1.32;font-weight:500;color:#fff3e2;text-shadow:0 1px 14px rgba(10,20,40,.6)}
+  .foot{font-size:29px;font-weight:700}
+  .u{color:#ffd083;font-weight:800}
 </style></head><body>
-<div id="stage">
-  <canvas id="c"></canvas>
-  <svg id="art" viewBox="0 0 1200 630" width="1200" height="630" fill="none"></svg>
-  <div class="text">
-    <div class="name">Christopher A. Rotunno</div>
-    <h1 class="head">Financial<br>intelligence,<br><span class="si">engineered.</span></h1>
-    <div class="why">Flag risk early. Explain every<br>answer in plain English.</div>
-    <div class="foot">AI/ML Engineer &nbsp;<span class="u">rotunno.ai</span></div>
-  </div>
-</div>
-<script>
-const W=1200,H=630,dpr=2;
-const FLOOR={hz:400,vx:940,alpha:.28,ray:"amber",row:"coral"};
-const RIBBONS=[[95,40,.6,1.1,"amber",18,.42],[560,30,2.6,.9,"coral",18,.4]];
-const CLEAR={x0:40,x1:720,y0:60,y1:570};
-
-// glass columns standing on the floor; the fourth is the one the model flags
-const BASE=530,BW=46,GAP=62,X0=750,FLAG=3;
-const tops=[430,392,408,452,350,300,248];
-const col=(x,y,c,top,a)=>`
-  <defs><linearGradient id="g${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity=".05"/></linearGradient></defs>
-  <path d="M${x+BW} ${y}l12 -9V${BASE-9}l-12 9Z" fill="${c}" fill-opacity=".13"/>
-  <path d="M${x} ${y}l12 -9h${BW}l-12 9Z" fill="${top}" fill-opacity=".6"/>
-  <rect x="${x}" y="${y}" width="${BW}" height="${BASE-y}" fill="url(#g${x})" stroke="${c}" stroke-opacity=".5"/>`;
-let s=tops.map((y,i)=>i===FLAG?col(X0+i*GAP,y,"#c81e3a","#ff9d9d",1):col(X0+i*GAP,y,"#fff0cf","#ffffff",.8)).join("");
-
-// the signal: smooth through the column tops, then on into its forecast, with a widening range around it
-const P=tops.map((y,i)=>[X0+i*GAP+BW/2+4,y-58]);
-const curve=p=>p.slice(1).reduce((d,[x,y],i)=>{const [a,b]=p[i],m=(a+x)/2;return d+`C${m} ${b} ${m} ${y} ${x} ${y}`},`M${p[0]}`);
-const now=P[4],cone=`M${now}C${now[0]+60} ${now[1]-20} 1130 150 1200 70L1200 235C1130 250 ${now[0]+60} ${now[1]-5} ${now}Z`;
-const past=curve(P.slice(0,5)),next=`M${now}C${now[0]+60} ${now[1]-12} 1130 200 1200 150`;
-s+=`<defs>
-  <linearGradient id="cone" x1="${now[0]}" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#fff3d0" stop-opacity=".1"/><stop offset="1" stop-color="#fff3d0" stop-opacity=".5"/></linearGradient>
-  <filter id="b" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-  <path d="${cone}" fill="url(#cone)"/>
-  <path d="${past}" stroke="#ffe9b8" stroke-width="12" opacity=".6" filter="url(#b)"/>
-  <path d="${past}" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
-  <path d="${next}" stroke="#fbbf24" stroke-width="12" opacity=".5" filter="url(#b)"/>
-  <path d="${next}" stroke="#fffbe8" stroke-width="5" stroke-dasharray="16 10"/>`;
-document.getElementById("art").innerHTML=s;
-</script>
-<script src="cyber-art.js"></script>
+<div id="stage"><div class="text">
+  <div class="name">Christopher A. Rotunno</div>
+  <h1 class="head">Financial<br>intelligence,<br><span class="si">engineered.</span></h1>
+  <div class="why">Flag risk early. Explain every<br>answer in plain English.</div>
+  <div class="foot">AI/ML Engineer &nbsp;<span class="u">rotunno.ai</span></div>
+</div></div>
 </body></html>
