@@ -148,7 +148,7 @@ export default async (req: Request, context: Context) => {
   const timer = setTimeout(() => abort.abort(), 20000);
   let r: Response;
   try {
-    r = await llm(messages, { stream: true, max_completion_tokens: 400, temperature: 0.6 }, abort.signal);
+    r = await llm(messages, { stream: true, max_completion_tokens: 700, temperature: 0.6 }, abort.signal);
   } catch {
     return json({ error: "The assistant is offline right now." }, 503);
   } finally {

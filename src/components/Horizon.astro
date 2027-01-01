@@ -2,13 +2,25 @@
 // The scene behind every page: an iceberg at sunset, drawn live in 3D by the visitor's graphics chip.
 // The front page opens at the tip, above the water. Scrolling takes the camera under: the waterline sweeps
 // up the screen and the body of the iceberg emerges beneath its tip, deeper the further you read. Other pages start
-// below the surface. The sun stands where it really is over St. Augustine, Florida.
-// Without WebGL, or before the first frame, the CSS gradient stands in. ?sun=<degrees> previews any hour.
+// below the surface. The sun stands where it really is over St. Augustine, Florida. After dark the sky goes black,
+// the stars come out, and the moon lights the scene from its real place and phase, or not at all when it is down.
+// Without WebGL, or before the first frame, the CSS gradient stands in. ?at=2027-01-22T21:00-05:00
+// previews any moment, ?sun=<degrees> any height of the sun.
 ---
 
 <div class="horizon" aria-hidden="true" transition:persist="horizon">
   <canvas></canvas>
 </div>
+
+<script is:inline>
+  // roughly where the sun is, before anything loads, so a night visit never opens on a flash of sunset
+  (() => {
+    const now = new Date(), day = (now - Date.UTC(now.getUTCFullYear(), 0, 0)) / 864e5, q = Math.PI / 180;
+    const dec = -23.44 * q * Math.cos((day + 10) * (Math.PI / 182.6)), hour = ((day % 1) * 360 - 180 - 81.31) * q;
+    const up = Math.sin(29.9 * q) * Math.sin(dec) + Math.cos(29.9 * q) * Math.cos(dec) * Math.cos(hour);
+    document.querySelector(".horizon")?.classList.toggle("is-night", up < Math.sin(-10 * q));
+  })();
+</script>
 
 <style>
   .horizon {
@@ -17,6 +29,9 @@
     z-index: -1;
     pointer-events: none;
     background: linear-gradient(180deg, #26335c 0%, #6d3d50 38%, #c96b45 60%, #5d2f35 64%, #241a2c 100%);
+  }
+  .horizon.is-night {
+    background: linear-gradient(180deg, #05070f 0%, #090c17 45%, #10141f 60%, #070a12 64%, #04060c 100%);
   }
   .horizon canvas {
     width: 100%;
@@ -31,30 +46,36 @@
 
 <script>
   import { icebergMesh } from "@/js/iceberg";
-  import { solarElevation } from "@/js/sun";
+  import { moonNow, sceneDate, solarElevation } from "@/js/sun";
 
   // shared by both drawings. C: camera height. HZ: the horizon. L: the waterline across the lens. D: depth.
   // K: 0 while the camera is over the water, 1 once the view is cut through it, tip above and body below.
   const COMMON = `
   precision highp float;
   uniform vec2 R; uniform float T, E, C, L, HZ, D, K; uniform vec2 SUN; uniform vec3 P;
+  uniform vec4 MOON; uniform float ML; // MOON: place, phase, bright edge. ML: how much light it gives
   float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
   // night, dusk, golden hour, midday
-  vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d){return E<0.?mix(a,b,smoothstep(-16.,-1.,E)):E<14.?mix(b,c,smoothstep(0.,12.,E)):mix(c,d,smoothstep(14.,50.,E));}
-  vec3 zenith(){return pick(vec3(.075,.085,.20),vec3(.10,.13,.31),vec3(.13,.21,.42),vec3(.15,.28,.50));}
-  vec3 middle(){return pick(vec3(.22,.12,.22),vec3(.42,.19,.29),vec3(.58,.30,.30),vec3(.50,.37,.38));}
-  vec3 low(){return pick(vec3(.52,.22,.17),vec3(.92,.43,.22),vec3(1.,.62,.30),vec3(.96,.70,.42));}
+  vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d){return E<0.?mix(a,b,smoothstep(-15.,-1.,E)):E<14.?mix(b,c,smoothstep(0.,12.,E)):mix(c,d,smoothstep(14.,50.,E));}
+  vec3 zenith(){return pick(vec3(.010,.013,.030),vec3(.10,.13,.31),vec3(.13,.21,.42),vec3(.15,.28,.50));}
+  vec3 middle(){return pick(vec3(.017,.021,.042),vec3(.42,.19,.29),vec3(.58,.30,.30),vec3(.50,.37,.38));}
+  vec3 low(){return pick(vec3(.040,.047,.072),vec3(.92,.43,.22),vec3(1.,.62,.30),vec3(.96,.70,.42));}
+  // 0 in full dark, 1 from dusk on
+  float dusk(){return smoothstep(-15.,-4.,E);}
+  float light(){return (smoothstep(-18.,6.,E)*.65+.35)*mix(.22+1.15*ML,1.,dusk());}
+  // the color of whatever is shining: this one by day, moonlight by night
+  vec3 shine(vec3 c){return mix(vec3(.66,.76,.92),c,dusk());}
+  float lampX(){return mix(MOON.x,SUN.x,dusk());}
   // the edge of the water on the lens, lapping
   float lens(float x){return L+.010*sin(x*7.+T*1.3)+.006*sin(x*17.-T*1.9)+.05*P.z*sin(x*9.-T*3.)*step(.001,L);}
   // open water below the surface: dusk blue near the light, plum in the deep
   vec3 deepWater(float depth){
     float d=max(depth,0.);
     vec3 c=mix(mix(vec3(.10,.36,.45),low()*.7,.20),vec3(.075,.17,.32),1.-exp(-d*.42));
-    return mix(c,vec3(.070,.058,.150),1.-exp(-d*d*.022))*(.45+.55*smoothstep(-18.,6.,E));
+    return mix(c,vec3(.070,.058,.150),1.-exp(-d*d*.022))*(.45+.55*smoothstep(-18.,6.,E))*mix(.34+.6*ML,1.,dusk());
   }
-  float light(){return smoothstep(-18.,6.,E)*.65+.35;}
   vec3 finish(vec3 c,vec2 uv,float under){
     // the copy sits in shade: the left of a wide screen, all of a tall one
     c*=1.-(1.-under)*(R.x>R.y?.42*smoothstep(.62,.05,uv.x):.36);
@@ -66,6 +87,23 @@
   const SCENE = `#version 300 es
   ${COMMON}
   out vec4 o;
+  // one sheet of stars, laid out in picture points so they stay pin sharp: mostly faint, a few bright
+  vec3 stars(vec2 p,float cell,float seed){
+    vec2 q=p*R.y/cell,i=floor(q); float k=h(i+seed),m=h(i*1.7+seed+9.);
+    if(k>.42) return vec3(0.);
+    vec2 off=(fract(q)-.2-.6*vec2(h(i+seed+31.),h(i+seed+57.)))*cell;
+    float b=.10+.95*pow(m,7.),r=.62+.55*pow(m,12.);
+    b*=1.-.22*(.5+.5*sin(T*(1.2+k*5.)+m*40.))*exp(-p.y*3.);
+    return mix(vec3(1.,.86,.70),vec3(.80,.88,1.),h(i+seed+83.))*b*exp(-dot(off,off)/(r*r*1.5));
+  }
+  vec3 moon(vec3 c,vec2 p){
+    vec2 q=(p-MOON.xy)/.034; float r=length(q); if(r>1.06) return c;
+    float s=sin(MOON.w),k=cos(MOON.w); vec2 t=vec2(q.x*k+q.y*s,q.y*k-q.x*s);
+    float z=sqrt(max(1.-r*r,0.)),lit=smoothstep(-.03,.16,t.x*sin(MOON.z)+z*cos(MOON.z));
+    float seas=smoothstep(.42,.66,fbm(q*1.5+4.3))*.30+.10*n(q*7.);
+    vec3 face=vec3(1.,.965,.89)*(1.02-seas)*(lit+.022);
+    return mix(c,max(c,face),smoothstep(1.03,.96,r)*smoothstep(6.,-6.,E)*step(.0001,ML));
+  }
   vec3 sky(vec2 p,float disc){
     float y=max(p.y,0.);
     vec3 lo=low(),mi=middle(),c=mix(lo,mi,smoothstep(0.,.26,y));
@@ -74,7 +112,12 @@
     vec2 q=vec2(p.x*1.1+T*.006,y*5.5/(y+.28)*1.7);
     float cl=smoothstep(.46,.86,fbm(q*vec2(1.3,2.1)+fbm(q+3.)*.7));
     float d=length((p-SUN)*vec2(1.,1.25));
+    float dm=length(p-MOON.xy),dark=smoothstep(-6.,-15.,E);
+    if(disc>.5&&dark>0.) c+=(stars(p,15.,0.)*.85+stars(p,34.,200.))*dark*(1.-.5*ML)*(1.-.85*cl)*smoothstep(.0,.16,y)*smoothstep(.03,.10+.10*ML,dm);
+    vec3 glow=vec3(.50,.60,.78)*ML*(.030+.16*exp(-dm*3.4)+.34*exp(-dm*15.))*(1.-.7*dusk());
     c=mix(c,mix(mi*.72,lo*1.12,exp(-d*2.)),cl*.55*smoothstep(.0,.07,y));
+    c+=glow*(1.+.9*cl);
+    if(disc>.5) c=moon(c,p);
     c+=lo*(.42*exp(-d*3.2)+.5*exp(-d*11.));
     return mix(c,vec3(1.34,1.18,.92),disc*smoothstep(.047,.040,length(p-SUN))*step(0.,p.y));
   }
@@ -90,21 +133,23 @@
     vec2 g=vec2(wave(w+vec2(e,0.))-a0,wave(w+vec2(0.,e))-a0)/e+push*1.6;
     float calm=1./(1.+z*.35);
     vec3 rf=sky(vec2(p.x+g.x*.085*(.35+calm),dy*(1.+.25*g.y)+abs(g.y)*.075*calm+.004),0.);
-    vec3 c=mix(pick(vec3(.075,.06,.13),vec3(.12,.075,.15),vec3(.15,.09,.16),vec3(.14,.12,.20)),rf,clamp(.90-dy*1.05-g.y*.10,.10,.95));
+    vec3 c=mix(pick(vec3(.008,.011,.022),vec3(.12,.075,.15),vec3(.15,.09,.16),vec3(.14,.12,.20)),rf,clamp(.90-dy*1.05-g.y*.10,.10,.95));
     float road=exp(-pow((p.x-SUN.x+g.x*.07)/(.035+dy*.30),2.));
     c+=vec3(1.,.60,.28)*road*smoothstep(-.35,.75,g.y+a0*.5)*(.62-dy*.45)*smoothstep(-14.,2.,E);
+    float path=exp(-pow((p.x-MOON.x+g.x*.07)/(.030+dy*.26),2.));
+    c+=vec3(.74,.82,.95)*path*smoothstep(-.25,.80,g.y+a0*.5)*(.62-dy*.5)*ML*(1.-dusk());
     return mix(c,rf,exp(-dy*70.)*.7);
   }
   vec3 below(vec2 p){
     float d=max((L-p.y)*7.2,0.)*K+(1.-K)*max((L-p.y)*3.,0.);
     vec3 c=deepWater(d);
     // the bright skin of the water, seen from underneath
-    float r=wave(vec2((p.x-SUN.x)*5.,d*2.2+T*.2));
+    float r=wave(vec2((p.x-lampX())*5.,d*2.2+T*.2));
     c+=low()*light()*exp(-d*1.5)*(.30+.22*r);
     // shafts of evening light leaning down from the sun
-    vec2 v=p-vec2(SUN.x*.8,max(L,.55)+.55); float a=v.x/max(-v.y,.08);
+    vec2 v=p-vec2(lampX()*.8,max(L,.55)+.55); float a=v.x/max(-v.y,.08);
     float ray=pow(fbm(vec2(a*6.+T*.03,T*.05)),2.2)*1.9;
-    return c+mix(low(),vec3(1.,.86,.66),.3)*light()*ray*exp(-abs(a)*.8)*exp(-d*.23)*.42;
+    return c+mix(shine(low()),shine(vec3(1.,.86,.66)),.3)*light()*mix(ML,1.,dusk())*ray*exp(-abs(a)*.8)*exp(-d*.23)*.42;
   }
   void main(){
     vec2 uv=gl_FragCoord.xy/R; float asp=R.x/R.y; vec2 p=vec2((uv.x-.5)*asp,uv.y);
@@ -114,7 +159,7 @@
       c=below(p);
       c+=low()*light()*.40*exp(edge*46.); // light gathers under the lip of the water
     } else c=p.y>HZ?sky(vec2(p.x,p.y-HZ),1.):surface(p,asp);
-    c=mix(c,vec3(1.,.90,.78)*light(),.75*smoothstep(.0045,.0,abs(edge))*step(.0,L));
+    c=mix(c,shine(vec3(1.,.90,.78))*light(),.75*smoothstep(.0045,.0,abs(edge))*step(.0,L));
     o=vec4(finish(c,uv,under),1.);
   }`;
 
@@ -144,14 +189,14 @@
     // weathering: fine grain and long melt lines, too soft to break up the faces
     float grain=fbm(w.xy*vec2(2.6,1.1)+w.z*2.),seam=smoothstep(.55,.75,n(vec2(w.y*3.2+grain*2.,w.x*.5+w.z*.4)));
     N=normalize(N+vec3(grain-.5,(n(w.zy*3.)-.5)*.6,0.)*.24);
-    vec3 S=normalize(vec3(-.86,SUN.y*1.4+.24,.42));
+    vec3 S=normalize(mix(vec3(clamp((MOON.x-B.x)*2.2,-.9,.9),MOON.y*1.5+.15,.5),vec3(-.86,SUN.y*1.4+.24,.42),dusk()));
     float key=max(dot(N,S),0.),rim=pow(1.-max(N.z,0.),2.2),sky=N.y*.5+.5;
     vec3 c; float a=1.;
     if(!wet){
-      vec3 shade=mix(middle()*.62,zenith()*1.35+vec3(.09,.08,.10),sky*.7+.3*max(N.x,0.));
-      c=shade*(.62+.5*grain)+mix(low(),vec3(1.,.88,.74),.45)*pow(key,1.35)*.92*light()+vec3(1.,.72,.50)*rim*.12*light();
+      vec3 shade=mix(middle()*.62,zenith()*1.35+vec3(.09,.08,.10)*mix(.34+.5*ML,1.,dusk()),sky*.7+.3*max(N.x,0.));
+      c=shade*(.62+.5*grain)+shine(mix(low(),vec3(1.,.88,.74),.45))*pow(key,1.35)*.92*light()+shine(vec3(1.,.72,.50))*rim*.12*light();
       c+=low()*.13*exp(-abs(w.x)*.9)*smoothstep(3.8,.6,w.y)*light(); // light carried through the thin ice
-      c=mix(c,vec3(1.,.93,.84)*light(),.03+.12*seam*sky);
+      c=mix(c,shine(vec3(1.,.93,.84))*light(),.03+.12*seam*sky);
       c=mix(c,low()*.7,exp(-max(w.y,0.)*5.)*.45); // glow off the water at its foot
       if(MIRROR<0.){ a=.42*smoothstep(3.2,.0,w.y)*(.55+.45*sin(p.y*150.+T*2.+sin(p.x*18.)*2.)); c*=.8; }
     } else {
@@ -161,10 +206,10 @@
       vec3 body=mix(vec3(.42,.74,.82),low(),.22);
       c=body*(.16+.62*key+.52*max(N.y,0.)+.30*rim)*(.74+.4*grain);
       c+=low()*ca*.26*exp(-d*.7)*max(N.y+.6,0.);
-      c+=vec3(1.,.66,.46)*(rim*.20+key*.16)*lit;
+      c+=shine(vec3(1.,.66,.46))*(rim*.20+key*.16)*lit;
       c*=light();
       c=mix(water,c,.10+.78*lit);
-      c=mix(c,vec3(1.,.90,.78)*light(),.55*smoothstep(.0045,.0,abs(edge)));
+      c=mix(c,shine(vec3(1.,.90,.78))*light(),.55*smoothstep(.0045,.0,abs(edge)));
     }
     o=vec4(finish(c,uv,smoothstep(.2,1.,L)),a);
   }`;
@@ -185,7 +230,7 @@
       }
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-      const names = ["R", "T", "E", "C", "L", "HZ", "D", "K", "BASE", "SUN", "P", "B", "MIRROR"];
+      const names = ["R", "T", "E", "C", "L", "HZ", "D", "K", "BASE", "SUN", "P", "MOON", "ML", "B", "MIRROR"];
       return { program, u: Object.fromEntries(names.map((k) => [k, gl.getUniformLocation(program, k)])) };
     };
     const scene = build("#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,1,1);}", SCENE);
@@ -202,8 +247,10 @@
 
       const still = matchMedia("(prefers-reduced-motion: reduce)");
       const forced = new URLSearchParams(location.search).get("sun");
-      const sunNow = () => (forced === null ? solarElevation(new Date()) : Number(forced));
-      let sun = sunNow();
+      const sunNow = () => (forced === null ? solarElevation(sceneDate()) : Number(forced));
+      let sun = sunNow(), moon = moonNow(sceneDate());
+      const nightfall = () => root.classList.toggle("is-night", sun < -10);
+      nightfall();
       let scale = Math.min(devicePixelRatio || 1, 1.5) * 0.75; // a soft scene, drawn a little under screen size
       let height = NaN, last = 0, slow = 0, frames = 0;
       const pointer = { x: 0.7, y: 0.2, tx: 0.7, ty: 0.2, push: 0 };
@@ -243,6 +290,12 @@
         const place = [wide ? 0.27 * asp : 0.17 * asp, 9, wide ? 1 : 0.62, 0.35 + (pointer.x - 0.5) * 0.12 - Math.min(0, height) * 0.06];
         const sunX = wide ? 0.12 * asp : 0.17 * asp; // on phones the sun stays behind the ice, clear of the words
         const sunY = sun < 0 ? sun * 0.012 : 0.02 + (wide ? 0.3 : 0.07) * (1 - Math.exp(-sun / 26));
+        // we look south, so the moon climbs from the left, crosses, and sets on the right, kept to the open side of the picture
+        const across = Math.max(-1, Math.min(1, (moon.bearing - 180) / 110));
+        const moonX = (wide ? 0.2 + 0.24 * across : 0.1 + 0.3 * across) * asp;
+        const climb = Math.sin(Math.max(0, Math.min(90, moon.up)) * (Math.PI / 180));
+        const moonY = wide ? 0.03 + 0.49 * climb : 0.415 + 0.045 * climb; // a phone keeps it in the gap over the headline
+        const moonlight = moon.up > -0.5 ? (0.12 + 0.88 * moon.lit ** 0.8) * Math.min(1, 0.35 + Math.max(0, moon.up) / 25) * Math.min(1, moon.lit * 20) : 0;
 
         const common = ({ program, u }: NonNullable<ReturnType<typeof build>>) => {
           gl.useProgram(program);
@@ -256,6 +309,8 @@
           gl.uniform1f(u.L, lens);
           gl.uniform1f(u.HZ, Math.max(BASE, lens));
           gl.uniform2f(u.SUN, sunX, sunY);
+          gl.uniform4f(u.MOON, moonX, moonY, moon.phase, moon.limb);
+          gl.uniform1f(u.ML, moonlight);
           gl.uniform3f(u.P, pointer.x, pointer.y, pointer.push);
         };
         gl.disable(gl.DEPTH_TEST);
@@ -310,7 +365,11 @@
       document.addEventListener("astro:after-swap", () => still.matches && draw(0));
       still.addEventListener("change", start);
       canvas.addEventListener("webglcontextlost", () => canvas.classList.remove("is-live"));
-      setInterval(() => (sun = sunNow()), 60_000);
+      setInterval(() => {
+        sun = sunNow();
+        moon = moonNow(sceneDate());
+        nightfall();
+      }, 60_000);
       start();
     }
   }

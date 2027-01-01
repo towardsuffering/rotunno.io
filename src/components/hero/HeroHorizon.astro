@@ -112,18 +112,25 @@ const lead = posts.find((p) => p.data.featured) ?? posts[0];
 </style>
 
 <script>
-  import { solarElevation } from "@/js/sun";
+  import { moonNow, sceneDate, solarElevation } from "@/js/sun";
 
   // says out loud what the scene is doing: this is the actual light there, right now
   function sunline() {
     const line = document.querySelector<HTMLElement>("[data-sunline]");
     if (!line) return;
-    const now = new Date();
+    const now = sceneDate();
     const height = Math.round(solarElevation(now));
     const time = now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
     const morning = Number(now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })) < 12;
-    const where = height > 0 ? `${height}° up` : height > -7 ? (morning ? "first light" : "last light") : "after dark";
-    line.textContent = `Lit by the sun over St. Augustine: ${time}, ${where}`;
+    if (height > -12) {
+      const where = height > 0 ? `${height}° up` : morning ? "first light" : "last light";
+      line.textContent = `Lit by the sun over St. Augustine: ${time}, ${where}`;
+    } else {
+      const moon = moonNow(now), up = moon.up > -0.5 && moon.lit > 0.01;
+      line.textContent = up
+        ? `Lit by the moon over St. Augustine: ${time}, ${moon.name}, ${Math.round(moon.lit * 100)}% lit`
+        : `Lit by the stars over St. Augustine: ${time}, moon below the horizon`;
+    }
     line.hidden = false;
   }
   sunline();

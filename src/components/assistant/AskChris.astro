@@ -1,9 +1,9 @@
 ---
 /**
  * Floating "Ask about Chris" chat on the homepage. Talks to netlify/functions/chat.mts,
- * which relays to the model on Chris's PC. Nothing is fetched until a visitor opens it.
+ * which relays to an open model on Cloudflare. It opens on his impact: three true stories to tap. Nothing is fetched until a visitor opens it.
  */
-import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from "@/config/assistant";
+import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_STORIES, ASSISTANT_SUGGESTIONS } from "@/config/assistant";
 ---
 
 <div class="ask not-content" data-ask data-max-turns={ASSISTANT_MAX_TURNS} data-suggestions={JSON.stringify(ASSISTANT_SUGGESTIONS)}>
@@ -24,20 +24,23 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
     </header>
 
     <ol class="ask__log" aria-live="polite" data-ask-log>
-      <li class="ask__msg ask__msg--bot">
-        Hi! I can answer questions about Chris's work, skills, and what he's looking for. Answers come from an open AI model and can be wrong, so check anything important with him.
+      <li class="ask__open">
+        <p class="ask__lead font-heading">Who is better off because of his work?</p>
+        <p>Chris has spent ten years on both sides of the dashboard: with the data, and with the people it describes. Start with a story, or ask your own question.</p>
+        <div class="ask__stories">
+          {
+            ASSISTANT_STORIES.map((s) => (
+              <button type="button" class="ask__story" data-ask-story={s.ask}>
+                <strong class="font-heading">{s.lead}</strong>
+                <span>{s.text}</span>
+              </button>
+            ))
+          }
+        </div>
+        <p class="ask__note">Answers come from an open AI model and can be wrong. Check anything important with Chris.</p>
       </li>
+      <li class="ask__next" data-ask-suggestions hidden></li>
     </ol>
-
-    <div class="flex flex-wrap gap-2 px-4 pb-3" data-ask-suggestions>
-      {
-        ASSISTANT_SUGGESTIONS.slice(0, 3).map((q) => (
-          <button type="button" class="ask__chip">
-            {q}
-          </button>
-        ))
-      }
-    </div>
 
     <form class="flex items-end gap-2 border-t p-3" data-ask-form>
       <label for="ask-input" class="sr-only">Your question</label>
@@ -88,8 +91,8 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
   .ask__panel {
     display: flex;
     flex-direction: column;
-    width: min(24rem, calc(100vw - 2rem));
-    height: min(32rem, calc(100dvh - 6rem));
+    width: min(28rem, calc(100vw - 2rem));
+    height: min(41rem, calc(100dvh - 6rem));
     border: 1px solid var(--color-border);
     border-radius: 1rem;
     background: var(--color-card);
@@ -131,6 +134,57 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
     font-size: 0.875rem;
     line-height: 1.5;
   }
+  .ask__open {
+    display: grid;
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+  }
+  .ask__open p {
+    margin: 0;
+  }
+  .ask__open .ask__lead {
+    max-width: 16ch;
+    font-size: 1.6rem;
+    font-weight: 620;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .ask__stories {
+    display: grid;
+    border-top: 1px solid var(--color-border);
+  }
+  .ask__next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .ask__next[hidden] {
+    display: none;
+  }
+  .ask__story {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    transition: padding-left 0.2s ease;
+  }
+  .ask__story strong {
+    font-size: 1.1rem;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    color: #ffcf87;
+  }
+  .ask__story:hover,
+  .ask__story:focus-visible {
+    padding-left: 0.6rem;
+  }
+  .ask__open .ask__note {
+    font-size: 0.75rem;
+    color: var(--color-muted-foreground);
+  }
   .ask :global(.ask__msg) {
     max-width: 88%;
     padding: 0.55rem 0.8rem;
@@ -140,7 +194,8 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
   }
   .ask :global(.ask__msg--bot) {
     align-self: flex-start;
-    background: var(--color-muted);
+    max-width: 100%;
+    padding-inline: 0;
   }
   .ask :global(.ask__msg--user) {
     align-self: flex-end;
@@ -259,7 +314,7 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
       if (!vv || panel.hidden) return;
       root.style.setProperty("--ask-height", `${vv.height}px`);
       root.style.setProperty("--ask-top", `${vv.offsetTop}px`);
-      log.scrollTop = log.scrollHeight;
+      if (history.length) log.scrollTop = log.scrollHeight; // the opening reads from the top
     }
     window.visualViewport?.addEventListener("resize", fitViewport);
     window.visualViewport?.addEventListener("scroll", fitViewport);
@@ -303,6 +358,12 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
       return li;
     }
 
+    // follow a long answer down, but never push the question off the top: it reads from the start
+    function follow() {
+      const question = [...log.querySelectorAll<HTMLElement>(".ask__msg--user")].at(-1);
+      if (question) log.scrollTop = question.offsetTop - log.offsetTop - 12;
+    }
+
     function showSuggestions(list: string[]) {
       suggestions.replaceChildren(
         ...list.map((q) => {
@@ -314,7 +375,8 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
         }),
       );
       suggestions.hidden = list.length === 0;
-      log.scrollTop = log.scrollHeight;
+      log.append(suggestions); // always right under the newest answer
+      follow();
     }
 
     // after each answer, offer three next questions: the model's, or unasked ones from the pool
@@ -366,7 +428,7 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
           if (done) break;
           text += decoder.decode(value, { stream: true });
           reply.textContent = text;
-          log.scrollTop = log.scrollHeight;
+          follow();
         }
         reply.classList.remove("ask__msg--typing");
         if (!text.trim()) throw new Error("No answer came back. Try rephrasing.");
@@ -399,6 +461,10 @@ import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, ASSISTANT_SUGGESTIONS } from 
         open(false);
         toggle.focus();
       }
+    });
+    log.addEventListener("click", (e) => {
+      const story = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-ask-story]");
+      if (story) ask(story.dataset.askStory!);
     });
     suggestions.addEventListener("click", (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLButtonElement>(".ask__chip");
